@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nrep Ledger Engine v4.9 (12-Folder & Room Broadcast)</title>
+    
+    <!-- Firebase SDK for Real-Time Room Chat & Scoresheet Sharing -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #1e1e1e; --secondary: #007acc; --accent: #4ec9b0;
+            --bg-dark: #121212; --surface: #1e1e1e; --border: #3c3c3c;
+            --text: #d4d4d4; --text-muted: #858585; --danger: #f85149;
+            --copy-a: #007acc; --copy-b: #e3b341; --copy-c: #ce9178;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Consolas', monospace; }
+        body { background-color: var(--bg-dark); color: var(--text); padding: 10px; }
+
+        /* Auth Gate Styles */
+        #authGate {
+            min-height: 92vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        .auth-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+        }
+        .auth-brand {
+            color: var(--accent);
+            font-size: 1.25rem;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 4px;
+        }
+        .auth-subtitle {
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            text-align: center;
+            margin-bottom: 18px;
+        }
+        .auth-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            background: #252526;
+            padding: 4px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            margin-bottom: 18px;
+        }
+        .auth-tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 7px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        .auth-tab-btn.active {
+            background: var(--secondary);
+            color: #fff;
+        }
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+        .auth-field { margin-bottom: 12px; }
+        .auth-field label {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--accent);
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .password-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .password-input-wrap input {
+            width: 100%;
+            padding-right: 42px;
+        }
+        .toggle-pass-btn {
+            position: absolute;
+            right: 6px;
+            background: #252526;
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .toggle-pass-btn:hover {
+            background: #3c3c3c;
+            border-color: var(--accent);
+        }
+        .auth-field input {
+            width: 100%;
+            background: #121212;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 9px 10px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+        .auth-field input:focus {
+            outline: none;
+            border-color: var(--secondary);
+        }
+        .auth-submit-btn {
+            width: 100%;
+            background: var(--secondary);
+            border: 1px solid var(--secondary);
+            color: #fff;
+            padding: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-top: 4px;
+        }
+        .auth-submit-btn.success {
+            background: #22863a;
+            border-color: #22863a;
+        }
+        .auth-msg {
+            margin-top: 12px;
+            padding: 8px 10px;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            display: none;
+            line-height: 1.4;
+        }
+        .auth-msg.error {
+            display: block;
+            background: rgba(248, 81, 73, 0.15);
+            border: 1px solid var(--danger);
+            color: #ff9b96;
+        }
+        .auth-msg.success {
+            display: block;
+            background: rgba(34, 134, 58, 0.2);
+            border: 1px solid #2ea043;
+            color: #7ee787;
+        }
+
+        #appContainer { display: none; }
+        .user-session-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .user-badge {
+            font-size: 0.75rem;
+            color: var(--accent);
+            background: #252526;
+            border: 1px solid var(--border);
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+
+        header { background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 4px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .brand { font-weight: bold; color: var(--accent); font-size: 1.2rem; }
+        .workspace-switcher { display: flex; gap: 5px; background: #252526; padding: 4px; border-radius: 4px; border: 1px solid var(--border); align-items: center; flex-wrap: wrap; }
+        .ws-label { font-size: 0.8rem; color: var(--text-muted); padding: 0 6px; }
+        .ws-btn { background: #2d2d2d; border: 1px solid var(--border); color: var(--text-muted); padding: 5px 12px; border-radius: 3px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        .ws-btn.active-a { background: var(--copy-a); color: white; border-color: var(--copy-a); }
+        .ws-btn.active-b { background: var(--copy-b); color: #121212; border-color: var(--copy-b); }
+        .ws-btn.active-c { background: var(--copy-c); color: white; border-color: var(--copy-c); }
+        
+        .nav-tabs { display: flex; gap: 2px; background: #252526; padding: 4px 4px 0 4px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+        .tab-btn { background: #2d2d2d; border: 1px solid var(--border); border-bottom: none; padding: 8px 12px; font-size: 0.78rem; color: var(--text-muted); cursor: pointer; border-top-left-radius: 4px; border-top-right-radius: 4px; }
+        .tab-btn.active { background: var(--bg-dark); color: var(--text); border-top: 2px solid var(--secondary); }
+        .view-panel { display: none; background: var(--bg-dark); padding: 15px 0; }
+        .view-panel.active { display: block; }
+        .action-bar { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; flex-wrap: wrap; }
+        .icon-btn { background: #2d2d2d; border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px; }
+        .icon-btn:hover { background: #3c3c3c; }
+        .icon-btn.primary { background: var(--secondary); border-color: var(--secondary); color: white; }
+        .icon-btn.success { background: #22863a; border-color: #22863a; color: white; }
+        .icon-btn.danger { background: var(--danger); border-color: var(--danger); color: white; }
+        
+        .folder-tabs-bar { display: flex; gap: 4px; overflow-x: auto; background: #181818; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 15px; }
+        .folder-tab-btn { background: #252526; border: 1px solid var(--border); color: var(--text-muted); padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; white-space: nowrap; font-weight: bold; }
+        .folder-tab-btn.active { background: var(--secondary); color: white; border-color: var(--secondary); }
+
+        .folder-content-panel { display: none; }
+        .folder-content-panel.active { display: block; }
+
+        /* Paper Sheet Container Styles */
+        .paper-sheet-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 15px;
+        }
+        .paper-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #252526;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+        }
+        .paper-title-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .paper-title-input {
+            background: #121212;
+            color: var(--accent);
+            border: 1px dashed var(--border);
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            width: 210px;
+        }
+        .paper-file-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            background: #181818;
+            border: 1px dashed var(--accent);
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+        .paper-file-input {
+            color: var(--text);
+            font-size: 0.8rem;
+            max-width: 100%;
+        }
+        .paper-file-input::file-selector-button {
+            background: var(--secondary);
+            color: #fff;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Consolas', monospace;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .paper-status-badge {
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: #2d2d2d;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+        .paper-status-badge.saved {
+            background: rgba(34, 134, 58, 0.2);
+            border-color: #2ea043;
+            color: #7ee787;
+        }
+        .paper-status-badge.unsaved {
+            background: rgba(227, 179, 65, 0.15);
+            border-color: var(--copy-b);
+            color: var(--copy-b);
+        }
+        .paper-viewer-box {
+            width: 100%;
+            min-height: 210px;
+            background: #0d0d0d;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 14px;
+        }
+        .paper-loaded-card {
+            width: 100%;
+            background: #16221b;
+            border: 2px solid #2ea043;
+            border-radius: 6px;
+            padding: 14px;
+            text-align: left;
+            margin-bottom: 14px;
+        }
+        .paper-loaded-title {
+            color: #7ee787;
+            font-weight: bold;
+            font-size: 0.92rem;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .paper-loaded-meta {
+            font-size: 0.8rem;
+            color: var(--text);
+            line-height: 1.55;
+            word-break: break-word;
+            background: #0f1512;
+            padding: 10px 12px;
+            border-radius: 4px;
+            border: 1px solid #264231;
+        }
+        .paper-sheet-grid-wrapper {
+            display: none;
+            margin-top: 10px;
+        }
+        .paper-sheet-grid-wrapper.active {
+            display: block;
+        }
+        .paper-empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 18px;
+            line-height: 1.6;
+            font-size: 0.85rem;
+        }
+
+        /* Quick Paper Reference Box inside score_sheet.nrep */
+        .score-paper-ref-box {
+            background: var(--surface);
+            border: 1px solid var(--secondary);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        .score-paper-ref-box.active {
+            display: block;
+        }
+        .score-paper-ref-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .sheet-meta-box { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 15px; margin-bottom: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .sheet-meta-field { display: flex; gap: 8px; align-items: center; }
+        .sheet-meta-field label { font-weight: bold; font-size: 0.85rem; color: var(--accent); min-width: 90px; }
+        .sheet-meta-field input { flex: 1; border: 1px solid var(--border); background: #121212; color: var(--text); font-size: 0.85rem; padding: 6px; border-radius: 4px; }
+
+        .table-wrapper { overflow-x: auto; max-height: 70vh; border: 1px solid var(--border); }
+        table.cumulative-grid { width: 100%; border-collapse: collapse; font-size: 0.8rem; white-space: nowrap; }
+        table.cumulative-grid th, table.cumulative-grid td { border: 1px solid var(--border); padding: 6px; text-align: center; }
+        table.cumulative-grid th { background: #252526; color: var(--text); position: sticky; top: 0; z-index: 5; }
+        table.cumulative-grid th.sub-header { background: #2d2d2d; top: 29px; }
+        .name-input { width: 160px; padding: 4px; border: 1px dashed transparent; background: transparent; color: var(--text); }
+        .name-input:focus { border-color: var(--secondary); outline: none; background: #1e1e1e; }
+        .score-input { width: 50px; text-align: center; padding: 4px; border: 1px solid var(--border); background: #1e1e1e; color: var(--text); }
+        .score-input:focus { border-color: var(--secondary); outline: none; background: #252526; }
+        .total-cell { font-weight: bold; background: #2d2d2d; }
+        .ca-total-cell { background: #22252a; color: #4ec9b0; font-size: 0.8rem; }
+        .analytics-cell { font-weight: bold; background: #252526; color: var(--accent); }
+        
+        .developer-footer { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 15px; letter-spacing: 1px; padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+        
+        .report-card-frame { background: white; color: black; width: 210mm; height: auto; margin: 0 auto; padding: 30px; border: 1px solid #000; box-sizing: border-box; }
+        .report-header { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .meta-field { display: flex; gap: 10px; align-items: center; }
+        .meta-field label { font-weight: bold; font-size: 0.85rem; min-width: 95px; }
+        .meta-field input { flex: 1; border: none; border-bottom: 1px dashed #000; background: transparent; color: black; font-size: 0.9rem; padding: 2px; }
+        table.report-card-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        table.report-card-table th, table.report-card-table td { border: 1px solid #000; padding: 8px; text-align: center; font-size: 0.9rem; }
+        table.report-card-table th { background: #f0f0f0; }
+        .summary-box { margin-bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border: 1px solid #000; padding: 12px; font-size: 0.95rem; }
+        
+        .recommendation-box { border: 1px solid #000; padding: 12px; margin-bottom: 20px; background: #f9f9f9; display: flex; align-items: center; gap: 15px; width: 100%; }
+        .recommendation-icon { font-size: 2rem; min-width: 40px; text-align: center; }
+        .recommendation-content { flex: 1; }
+        .recommendation-content h4 { font-size: 0.8rem; text-transform: uppercase; color: #444; margin-bottom: 4px; letter-spacing: 0.5px; }
+        .recommendation-content p { font-size: 0.9rem; font-weight: bold; color: #000; line-height: 1.3; }
+
+        .signature-container { display: flex; justify-content: space-between; margin-top: 20px; padding-top: 10px; border-top: 1px dashed #ccc; gap: 20px; }
+        .sig-box { width: 48%; text-align: center; }
+        .sig-canvas { border: 2px solid #333; margin-bottom: 6px; width: 100%; height: 90px; cursor: crosshair; touch-action: none; background: #fff; border-radius: 4px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1); }
+        .sig-label { font-weight: bold; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .rc-dev-footer { text-align: center; font-size: 0.80rem; color: #444; margin-top: 20px; border-top: 1px solid #ccc; padding-top: 8px; font-weight: bold; }
+
+        /* Modal styling */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 100; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: var(--surface); border: 1px solid var(--border); padding: 20px; border-radius: 6px; width: 420px; max-width: 90%; }
+        .modal-content h3 { color: var(--accent); margin-bottom: 12px; font-size: 1rem; }
+        .modal-content label { font-size: 0.8rem; color: var(--text-muted); display: block; margin-top: 8px; margin-bottom: 4px; }
+        .modal-content select { width: 100%; background: #121212; color: var(--text); border: 1px solid var(--border); padding: 8px; border-radius: 4px; margin-bottom: 10px; font-size: 0.85rem; }
+
+        @page { size: A4 landscape; margin: 5mm; }
+
+        @media print {
+            body { background: white !important; color: black !important; padding: 0 !important; }
+            #authGate, header, .nav-tabs, .action-bar, .folder-tabs-bar, .developer-footer, .paper-toolbar, .paper-file-bar, .score-paper-ref-box, .paper-loaded-card { display: none !important; }
+            .view-panel { display: none !important; }
+            .view-panel.active { display: block !important; padding: 0 !important; width: 100% !important; }
+            
+            #paperSheetView.active, #scoreSheetView.active, #folderSheetView.active, #cumulativeView.active { width: 100% !important; }
+            .paper-sheet-card { border: none !important; padding: 0 !important; background: transparent !important; }
+            .paper-viewer-box { border: none !important; padding: 0 !important; background: transparent !important; }
+            .table-wrapper { max-height: none !important; overflow: visible !important; border: none !important; }
+            .sheet-meta-box { border: none !important; background: transparent !important; padding: 0 0 10px 0 !important; grid-template-columns: 1fr 1fr !important; }
+            .sheet-meta-field input { border: none !important; border-bottom: 1px solid #000 !important; background: transparent !important; color: black !important; padding: 1px !important; }
+            .sheet-meta-field label { color: black !important; }
+
+            table.cumulative-grid { font-size: 7px !important; width: 100% !important; }
+            table.cumulative-grid th, table.cumulative-grid td { padding: 3px 2px !important; }
+            .score-input, .name-input { border: none !important; background: transparent !important; color: black !important; font-size: 7px !important; width: 100% !important; text-align: center; }
+            .name-input { text-align: left !important; }
+            .remove-col { display: none !important; }
+
+            @page reportPage { size: A4 portrait; margin: 10mm; }
+            #individualView.active { page: reportPage; width: 100% !important; }
+            .report-card-frame { border: none !important; width: 100% !important; padding: 10px !important; margin: 0 !important; }
+            .sig-canvas { border: 1px solid #000 !important; background: transparent !important; }
+            button { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Authentication & Recovery Gate -->
+<div id="authGate">
+    <div class="auth-card">
+        <div class="auth-brand">Nrep Ledger Engine v4.9</div>
+        <div class="auth-subtitle">Type your login details and click Login to open the app</div>
+
+        <div class="auth-tabs">
+            <button type="button" class="auth-tab-btn active" id="authTabLogin" onclick="switchAuthMode('login')">Login</button>
+            <button type="button" class="auth-tab-btn" id="authTabRegister" onclick="switchAuthMode('register')">Register</button>
+            <button type="button" class="auth-tab-btn" id="authTabRecover" onclick="switchAuthMode('recover')">Forgot Pass</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form active" onsubmit="handleLoginSubmit(event)">
+            <div class="auth-field">
+                <label for="loginEmail">Email Address</label>
+                <input type="email" id="loginEmail" placeholder="name@example.com" required autocomplete="email">
+            </div>
+            <div class="auth-field">
+                <label for="loginPassword">Password</label>
+                <div class="password-input-wrap">
+                    <input type="password" id="loginPassword" placeholder="Enter your password" required autocomplete="current-password">
+                    <button type="button" class="toggle-pass-btn" aria-label="Show or hide password" title="Show or hide password" onclick="togglePasswordVisibility('loginPassword', this)">👁️</button>
+                </div>
+            </div>
+            <button type="submit" id="loginSubmitBtn" class="auth-submit-btn">🔐 Login</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="auth-form" onsubmit="handleRegisterSubmit(event)">
+            <div class="auth-field">
+                <label for="regSurname">Surname (Used for Password Recovery)</label>
+                <input type="text" id="regSurname" placeholder="Enter your surname" required autocomplete="family-name">
+            </div>
+            <div class="auth-field">
+                <label for="regEmail">Email Address</label>
+                <input type="email" id="regEmail" placeholder="name@example.com" required autocomplete="email">
+            </div>
+            <div class="auth-field">
+                <label for="regPassword">Create Password</label>
+                <div class="password-input-wrap">
+                    <input type="password" id="regPassword" placeholder="Minimum 6 characters" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="toggle-pass-btn" aria-label="Show or hide password" title="Show or hide password" onclick="togglePasswordVisibility('regPassword', this)">👁️</button>
+                </div>
+            </div>
+            <div class="auth-field">
+                <label for="regConfirmPassword">Confirm Password</label>
+                <div class="password-input-wrap">
+                    <input type="password" id="regConfirmPassword" placeholder="Re-enter password" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="toggle-pass-btn" aria-label="Show or hide password" title="Show or hide password" onclick="togglePasswordVisibility('regConfirmPassword', this)">👁️</button>
+                </div>
+            </div>
+            <button type="submit" class="auth-submit-btn success">✅ Register & Open App</button>
+        </form>
+
+        <!-- Forgot Password Recovery Form (Email + Surname) -->
+        <form id="recoverForm" class="auth-form" onsubmit="handleRecoverSubmit(event)">
+            <div class="auth-field">
+                <label for="recEmail">Registered Email Address</label>
+                <input type="email" id="recEmail" placeholder="name@example.com" required autocomplete="email">
+            </div>
+            <div class="auth-field">
+                <label for="recSurname">Registered Surname</label>
+                <input type="text" id="recSurname" placeholder="Enter your surname" required autocomplete="family-name">
+            </div>
+            <div class="auth-field">
+                <label for="recNewPassword">New Password</label>
+                <div class="password-input-wrap">
+                    <input type="password" id="recNewPassword" placeholder="Enter new password (min 6 chars)" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="toggle-pass-btn" aria-label="Show or hide password" title="Show or hide password" onclick="togglePasswordVisibility('recNewPassword', this)">👁️</button>
+                </div>
+            </div>
+            <div class="auth-field">
+                <label for="recConfirmPassword">Confirm New Password</label>
+                <div class="password-input-wrap">
+                    <input type="password" id="recConfirmPassword" placeholder="Confirm new password" minlength="6" required autocomplete="new-password">
+                    <button type="button" class="toggle-pass-btn" aria-label="Show or hide password" title="Show or hide password" onclick="togglePasswordVisibility('recConfirmPassword', this)">👁️</button>
+                </div>
+            </div>
+            <button type="submit" class="auth-submit-btn">🔄 Reset Password & Open App</button>
+        </form>
+
+        <div id="authMessage" class="auth-msg"></div>
+    </div>
+</div>
+
+<!-- Main Application Container -->
+<div id="appContainer">
+    <header>
+        <div>
+            <div class="brand">Nrep Ledger Engine v4.9</div>
+            <span id="aiStatus" style="font-size: 0.80rem; color: var(--text-muted);">Status: Ready (Active Copy: A)</span>
+        </div>
+        <div class="user-session-bar">
+            <span class="user-badge" id="activeUserBadge">👤 User</span>
+            <button type="button" class="icon-btn danger" style="padding: 5px 10px; font-size: 0.78rem;" onclick="logoutCurrentUser()">🚪 Logout</button>
+        </div>
+        <div class="workspace-switcher">
+            <span class="ws-label">Active Copy:</span>
+            <button class="ws-btn active-a" id="wsBtnA" onclick="switchWorkspace('A')">Copy A</button>
+            <button class="ws-btn" id="wsBtnB" onclick="switchWorkspace('B')">Copy B</button>
+            <button class="ws-btn" id="wsBtnC" onclick="switchWorkspace('C')">Copy C</button>
+        </div>
+    </header>
+
+    <div class="nav-tabs">
+        <button class="tab-btn active" id="tab-paper" onclick="switchTab('paperSheet')">paper_sheet.nrep</button>
+        <button class="tab-btn" id="tab-score" onclick="switchTab('scoreSheet')">score_sheet.nrep</button>
+        <button class="tab-btn" id="tab-folder" onclick="switchTab('folderSheet')">folder_sheet.nrep</button>
+        <button class="tab-btn" id="tab-cum" onclick="switchTab('cumulative')">cumulative_sheet.nrep</button>
+        <button class="tab-btn" id="tab-ind" onclick="switchTab('individual')">report_cards.nrep</button>
+        <button class="tab-btn" id="tab-chat" onclick="switchTab('roomChat')">💬 room_chat & P2P</button>
+    </div>
+
+    <!-- Paper Sheet View Panel (12 Sheet Containers) -->
+    <div id="paperSheetView" class="view-panel active">
+        <div class="folder-tabs-bar" id="paperSheetTabsBar"></div>
+        <div id="paperSheetPanelsContainer"></div>
+        <div class="developer-footer">Engine Developed by Nura Ahmad Tashar fulani</div>
+    </div>
+
+    <!-- Score Sheet View Panel -->
+    <div id="scoreSheetView" class="view-panel">
+        <div class="action-bar">
+            <label style="font-size: 0.85rem; font-weight: bold;">Select Paper:</label>
+            <select id="scoreSheetPaperSelector" style="background:#2d2d2d; color:var(--text); border:1px solid var(--border); padding: 6px; border-radius: 4px;"></select>
+            <button class="icon-btn success" onclick="importSelectedPaperToScoreSheet()">📥 Import Selected Paper</button>
+            <button class="icon-btn success" onclick="importAllPapersToScoreSheet()">📥 Import All Papers</button>
+            <button class="icon-btn primary" onclick="saveToBrowserLocalStorage()">💾 Save State</button>
+            <button class="icon-btn danger" onclick="clearActiveFolderScoresKeepNames()">🧹 Clear Scores</button>
+            <button class="icon-btn primary" onclick="window.print()">🖨️ Print</button>
+        </div>
+
+        <!-- Quick Paper Reference Box when a Paper Sheet is imported into score_sheet.nrep -->
+        <div id="scorePaperRefBox" class="score-paper-ref-box">
+            <div class="score-paper-ref-header">
+                <span id="scorePaperRefTitle" style="font-size:0.82rem; font-weight:bold; color:var(--accent);">📄 Imported Paper Reference</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="icon-btn primary" style="padding:4px 10px; font-size:0.75rem;" onclick="jumpToImportedPaperSheet()">📄 View Sheet in paper_sheet.nrep</button>
+                    <button type="button" class="icon-btn danger" style="padding:4px 10px; font-size:0.75rem;" onclick="closeScorePaperRefBox()">✖ Hide</button>
+                </div>
+            </div>
+            <div id="scorePaperRefDetails" style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;"></div>
+        </div>
+        
+        <div class="folder-tabs-bar" id="folderTabsBar"></div>
+        <div id="folderPanelsContainer"></div>
+        <div class="developer-footer">Engine Developed by Nura Ahmad Tashar fulani</div>
+    </div>
+
+    <!-- Folder Sheet View Panel (Independent & Isolated) -->
+    <div id="folderSheetView" class="view-panel">
+        <div class="action-bar">
+            <button class="icon-btn danger" onclick="clearActiveFolderSheetScoresKeepNames()">🧹 Clear Folder Sheet Scores</button>
+            <button class="icon-btn primary" onclick="window.print()">🖨️ Print PDF</button>
+        </div>
+        <div class="folder-tabs-bar" id="folderSheetTabsBar"></div>
+        <div id="folderSheetPanelsContainer"></div>
+        <div class="developer-footer">Engine Developed by Nura Ahmad Tashar fulani</div>
+    </div>
+
+    <!-- Cumulative View Panel -->
+    <div id="cumulativeView" class="view-panel">
+        <div class="action-bar">
+            <label style="font-size: 0.85rem; font-weight: bold;">Select Student:</label>
+            <select id="cumulativeStudentSelector" style="background:#2d2d2d; color:var(--text); border:1px solid var(--border); padding: 6px; border-radius: 4px;"></select>
+            <button class="icon-btn success" onclick="importSelectedStudentToCumulative()">📥 Import Selected Student</button>
+            <button class="icon-btn success" onclick="importAllStudentsToCumulative()">📥 Import All Students</button>
+            <button class="icon-btn primary" onclick="saveToBrowserLocalStorage()">💾 Save State</button>
+            <button class="icon-btn danger" onclick="clearAllScoresKeepNames()">🧹 Clear Scores</button>
+            <button class="icon-btn primary" onclick="window.print()">🖨️ Print</button>
+        </div>
+
+        <div class="sheet-meta-box">
+            <div class="sheet-meta-field"><label>SCHOOL:</label><input type="text" id="metaCumSchool" placeholder="Enter school name..." oninput="updateMetaField('school', this.value)"></div>
+            <div class="sheet-meta-field"><label>CLASS:</label><input type="text" id="metaCumClass" placeholder="Enter class..." oninput="updateMetaField('classMeta', this.value)"></div>
+            <div class="sheet-meta-field"><label>MASTER:</label><input type="text" id="metaCumMaster" placeholder="Enter class master..." oninput="updateMetaField('master', this.value)"></div>
+            <div class="sheet-meta-field"><label>SESSION:</label><input type="text" id="metaCumSession" placeholder="Enter session/term..." oninput="updateMetaField('session', this.value)"></div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="cumulative-grid" id="masterGrid">
+                <thead>
+                    <tr id="mainHeaders">
+                        <th rowspan="2" style="width: 30px;">S/N</th>
+                        <th rowspan="2">Student Name</th>
+                    </tr>
+                    <tr id="subHeaders"></tr>
+                </thead>
+                <tbody id="gridBody"></tbody>
+            </table>
+        </div>
+        <div class="developer-footer">Engine Developed by Nura Ahmad Tashar fulani</div>
+    </div>
+
+    <!-- Report Cards View Panel -->
+    <div id="individualView" class="view-panel">
+        <div class="action-bar">
+            <label style="font-size: 0.85rem; font-weight: bold;">Select Student Row:</label>
+            <select id="studentSelector" onchange="loadStudentReportCard()" style="background:#2d2d2d; color:var(--text); border:1px solid var(--border); padding: 6px; border-radius: 4px;"></select>
+            <button class="icon-btn primary" onclick="window.print()">🖨️ Print PDF</button>
+        </div>
+        <div class="report-card-frame" id="printableCard">
+            <div class="report-header">
+                <h1 contenteditable="true" style="font-size: 1.6rem; letter-spacing: 1px;">ACADEMIC TERMINAL RECORD</h1>
+                <p contenteditable="true" style="font-size: 0.9rem; margin-top: 5px;">Click to Input Institution Details</p>
+            </div>
+            <div class="meta-grid">
+                <div class="meta-field"><label>NAME:</label><input type="text" id="rcName" readonly></div>
+                <div class="meta-field"><label>ID_NO:</label><input type="text" placeholder="..."></div>
+                <div class="meta-field"><label>CLASS:</label><input type="text" placeholder="..."></div>
+                <div class="meta-field"><label>TERM:</label><input type="text" placeholder="..."></div>
+                <div class="meta-field"><label>CLASS SIZE:</label><input type="text" placeholder="e.g. 50"></div>
+                <div class="meta-field"><label>NEXT TERM:</label><input type="text" placeholder="Date/Term begins..."></div>
+            </div>
+            <table class="report-card-table">
+                <thead>
+                    <tr><th style="text-align: left; width: 35%;">SUBJECT MATRIX</th><th>CA 1 (20)</th><th>CA 2 (20)</th><th>CA 3 (20)</th><th>TOTAL CA (60)</th><th>EXAM (40)</th><th>TOTAL (100)</th></tr>
+                </thead>
+                <tbody id="rcScoresBody"></tbody>
+            </table>
+            <div class="summary-box">
+                <div><strong>GRAND TOTAL:</strong> <span id="rcGrandTotal">-</span></div>
+                <div><strong>AVERAGE %:</strong> <span id="rcAverage">-</span></div>
+                <div><strong>POSITION:</strong> <span id="rcPosition" style="font-weight: bold;">-</span></div>
+            </div>
+
+            <div class="recommendation-box" id="recommendationContainer">
+                <div class="recommendation-icon" id="recIcon">🤖</div>
+                <div class="recommendation-content">
+                    <h4>Student Performance Recommendation</h4>
+                    <p id="rcRecommendationText">Select a student to view performance recommendation.</p>
+                </div>
+            </div>
+            
+            <div class="signature-container">
+                <div class="sig-box">
+                    <div style="margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem;">
+                        <span class="sig-label">Class Master Signature</span>
+                        <button onclick="clearCanvas('sigMaster')" style="background:#f85149; border:none; color:white; padding: 2px 6px; border-radius:3px; cursor:pointer; font-size:0.7rem;">Clear</button>
+                    </div>
+                    <div><canvas class="sig-canvas" id="sigMaster"></canvas></div>
+                </div>
+                <div class="sig-box">
+                    <div style="margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem;">
+                        <span class="sig-label">Principal Signature</span>
+                        <button onclick="clearCanvas('sigPrincipal')" style="background:#f85149; border:none; color:white; padding: 2px 6px; border-radius:3px; cursor:pointer; font-size:0.7rem;">Clear</button>
+                    </div>
+                    <div><canvas class="sig-canvas" id="sigPrincipal"></canvas></div>
+                </div>
+            </div>
+            <div class="rc-dev-footer">Engine Developed by Nura Ahmad Tashar fulani</div>
+        </div>
+    </div>
+
+    <!-- Room Chat & P2P Sharing View Panel -->
+    <div id="roomChatView" class="view-panel">
+        <div class="action-bar" style="background: #252526; padding: 12px; border-radius: 4px; margin-bottom: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <label style="font-size: 0.85rem; font-weight: bold; color: var(--accent);">ROOM CODE:</label>
+            <input type="text" id="chatRoomCode" value="ROOM-A101" style="background:#121212; color:var(--text); border:1px solid var(--border); padding: 6px; border-radius: 4px; width: 110px;">
+            
+            <label style="font-size: 0.85rem; font-weight: bold; color: var(--accent);">TEACHER:</label>
+            <input type="text" id="chatTeacherName" value="Teacher Nura" style="background:#121212; color:var(--text); border:1px solid var(--border); padding: 6px; border-radius: 4px; width: 130px;">
+            
+            <button class="icon-btn primary" onclick="connectToChatRoom()">🔗 Connect Room</button>
+            <button class="icon-btn success" onclick="openBroadcastSubjectSelector()">📤 Broadcast Sheet</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 15px; height: 65vh;">
+            <!-- Left: Live Messages -->
+            <div style="border: 1px solid var(--border); background: var(--surface); border-radius: 4px; display: flex; flex-direction: column; padding: 10px;">
+                <div style="font-weight: bold; font-size: 0.85rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 8px; color: var(--accent);">💬 Live Room Feed & Shared Scores</div>
+                <div id="chatMessagesBox" style="flex: 1; overflow-y: auto; background: #121212; border: 1px solid var(--border); padding: 10px; border-radius: 4px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 8px;">
+                    <div style="color: var(--text-muted); text-align: center; margin-top: 20px;">Click "Connect Room" to join online colleagues.</div>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 10px;">
+                    <input type="text" id="chatMessageInput" placeholder="Type message to room..." style="flex: 1; background: #121212; border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: 4px;" onkeypress="if(event.key === 'Enter') sendChatMessage()">
+                    <button class="icon-btn primary" onclick="sendChatMessage()">Send</button>
+                </div>
+            </div>
+
+            <!-- Right: Received Scoresheets -->
+            <div style="border: 1px solid var(--border); background: var(--surface); border-radius: 4px; display: flex; flex-direction: column; padding: 10px;">
+                <div style="font-weight: bold; font-size: 0.85rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 8px; color: var(--accent);">📥 Received Scoresheets</div>
+                <div id="receivedScoresheetBox" style="flex: 1; overflow-y: auto; background: #121212; border: 1px solid var(--border); padding: 10px; border-radius: 4px; font-size: 0.8rem;">
+                    <div style="color: var(--text-muted); text-align: center; margin-top: 20px;">No scoresheets received yet.</div>
+                </div>
+            </div>
+        </div>
+        <div class="developer-footer" style="margin-top: 15px;">Engine Developed by Nura Ahmad Tashar fulani</div>
+    </div>
+</div>
+
+<!-- Modal Dialog to Select 1 of 12 Score Sheet Folders to Broadcast -->
+<div class="modal-overlay" id="broadcastModal">
+    <div class="modal-content">
+        <h3>Broadcast score_sheet.nrep Folder</h3>
+        <label>Select Subject Folder (1 to 12):</label>
+        <select id="modalSubjectSelect"></select>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 15px;">
+            <button class="icon-btn danger" onclick="closeBroadcastModal()">Cancel</button>
+            <button class="icon-btn success" onclick="confirmAndBroadcastScoresheet()">🚀 Post to Room Chat</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- PASSWORD VISIBILITY TOGGLE ---
+    function togglePasswordVisibility(inputId, btnEl) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        if (btnEl) {
+            btnEl.textContent = isHidden ? '🙈' : '👁️';
+            btnEl.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        }
+    }
+
+    // --- USER AUTHENTICATION, REGISTRATION & RECOVERY (EMAIL + SURNAME) ---
+    const USERS_STORAGE_KEY = 'nrep_registered_users_v1';
+    let appInitialized = false;
+
+    function getRegisteredUsers() {
+        try {
+            const raw = localStorage.getItem(USERS_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveRegisteredUsers(users) {
+        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+    }
+
+    async function hashPassword(password) {
+        if (window.crypto && window.crypto.subtle) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password);
+            const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        return btoa(unescape(encodeURIComponent(password)));
+    }
+
+    function showAuthMessage(text, type) {
+        const msgEl = document.getElementById('authMessage');
+        if (!msgEl) return;
+        msgEl.textContent = text;
+        msgEl.className = 'auth-msg ' + type;
+    }
+
+    function clearAuthMessage() {
+        const msgEl = document.getElementById('authMessage');
+        if (!msgEl) return;
+        msgEl.textContent = '';
+        msgEl.className = 'auth-msg';
+    }
+
+    function switchAuthMode(mode) {
+        clearAuthMessage();
+        document.getElementById('authTabLogin').classList.toggle('active', mode === 'login');
+        document.getElementById('authTabRegister').classList.toggle('active', mode === 'register');
+        document.getElementById('authTabRecover').classList.toggle('active', mode === 'recover');
+
+        document.getElementById('loginForm').classList.toggle('active', mode === 'login');
+        document.getElementById('registerForm').classList.toggle('active', mode === 'register');
+        document.getElementById('recoverForm').classList.toggle('active', mode === 'recover');
+    }
+
+    async function handleRegisterSubmit(event) {
+        event.preventDefault();
+        clearAuthMessage();
+
+        const surname = document.getElementById('regSurname').value.trim();
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+        const confirmPassword = document.getElementById('regConfirmPassword').value;
+
+        if (!surname || !email || !password) {
+            showAuthMessage("Please fill in your surname, email address, and password.", "error");
+            return;
+        }
+        if (password.length < 6) {
+            showAuthMessage("Password must be at least 6 characters long.", "error");
+            return;
+        }
+        if (password !== confirmPassword) {
+            showAuthMessage("Passwords do not match. Please re-enter.", "error");
+            return;
+        }
+
+        const users = getRegisteredUsers();
+        if (users.some(u => u.email.toLowerCase() === email)) {
+            showAuthMessage("An account with this email already exists. Switch to Login or Forgot Pass.", "error");
+            return;
+        }
+
+        const passwordHash = await hashPassword(password);
+        const newUser = {
+            email,
+            surname,
+            passwordHash,
+            createdAt: Date.now()
+        };
+
+        users.push(newUser);
+        saveRegisteredUsers(users);
+        document.getElementById('registerForm').reset();
+        enterAuthenticatedApp(newUser);
+    }
+
+    async function handleLoginSubmit(event) {
+        event.preventDefault();
+        clearAuthMessage();
+
+        const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+
+        if (!email || !password) {
+            showAuthMessage("Please type both your email address and password, then click Login.", "error");
+            return;
+        }
+
+        const users = getRegisteredUsers();
+        const user = users.find(u => u.email.toLowerCase() === email);
+
+        if (!user) {
+            showAuthMessage("No account found with this email address. Please register first.", "error");
+            return;
+        }
+
+        const passwordHash = await hashPassword(password);
+        if (user.passwordHash !== passwordHash) {
+            showAuthMessage("Incorrect password. Use 'Forgot Pass' with your Email and Surname to reset.", "error");
+            return;
+        }
+
+        document.getElementById('loginForm').reset();
+        enterAuthenticatedApp(user);
+    }
+
+    async function handleRecoverSubmit(event) {
+        event.preventDefault();
+        clearAuthMessage();
+
+        const email = document.getElementById('recEmail').value.trim().toLowerCase();
+        const surname = document.getElementById('recSurname').value.trim().toLowerCase();
+        const newPassword = document.getElementById('recNewPassword').value;
+        const confirmPassword = document.getElementById('recConfirmPassword').value;
+
+        if (newPassword.length < 6) {
+            showAuthMessage("New password must be at least 6 characters long.", "error");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            showAuthMessage("New passwords do not match.", "error");
+            return;
+        }
+
+        const users = getRegisteredUsers();
+        const userIndex = users.findIndex(u => u.email.toLowerCase() === email);
+
+        if (userIndex === -1) {
+            showAuthMessage("Email address not found in registered accounts.", "error");
+            return;
+        }
+
+        if ((users[userIndex].surname || '').trim().toLowerCase() !== surname) {
+            showAuthMessage("Surname does not match the registered email account.", "error");
+            return;
+        }
+
+        users[userIndex].passwordHash = await hashPassword(newPassword);
+        saveRegisteredUsers(users);
+        document.getElementById('recoverForm').reset();
+        enterAuthenticatedApp(users[userIndex]);
+    }
+
+    function logoutCurrentUser() {
+        if (confirm("Log out of your account on this device?")) {
+            document.getElementById('appContainer').style.display = 'none';
+            document.getElementById('authGate').style.display = 'flex';
+            switchAuthMode('login');
+        }
+    }
+
+    function enterAuthenticatedApp(user) {
+        document.getElementById('authGate').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'block';
+
+        const badge = document.getElementById('activeUserBadge');
+        if (badge) {
+            badge.textContent = `👤 ${user.surname ? user.surname + ' (' + user.email + ')' : user.email}`;
+        }
+
+        if (!appInitialized) {
+            initializeLedgerApp();
+            appInitialized = true;
+        } else {
+            initSignatures();
+        }
+    }
+
+    // --- CORE APP STATE & LOGIC ---
+    const TOTAL_STUDENTS = 100; 
+    const TOTAL_FOLDERS = 12;
+    const defaultSubjectNames = [
+        "Mathematics", "English Language", "Basic Science", "Social Studies", 
+        "Civic Education", "Agricultural Science", "Computer Studies", "CRS / IRS", 
+        "Business Studies", "French", "Creative Arts", "Hausa Language"
+    ];
+
+    let activeCopyKey = 'A';
+    let activeFolderIdx = 0;
+    let activeFolderSheetIdx = 0;
+    let activePaperSheetIdx = 0;
+    let activeImportedPaperRefIdx = null;
+    
+    let workspaces = {
+        A: createEmptyWorkspace(),
+        B: createEmptyWorkspace(),
+        C: createEmptyWorkspace()
+    };
+
+    // Paper Sheets State (12 Containers per Copy A, B, C — Acode WebView crash-safe)
+    function createEmptyPaperContainers() {
+        return Array(TOTAL_FOLDERS).fill("").map((_, i) => ({
+            sheetTitle: defaultSubjectNames[i] || ("Paper Sheet " + (i + 1)),
+            fileName: "",
+            fileType: "",
+            fileSize: 0,
+            fileBlob: null,
+            gridVisible: true,
+            parsedHeaders: null,
+            parsedRows: null,
+            isSaved: false,
+            updatedAt: null
+        }));
+    }
+
+    let paperSheetsData = {
+        A: createEmptyPaperContainers(),
+        B: createEmptyPaperContainers(),
+        C: createEmptyPaperContainers()
+    };
+
+    // --- INDEXEDDB STORAGE ENGINE FOR UPLOADED FILES (paper_sheet.nrep) ---
+    const PAPER_DB_NAME = 'NrepPaperSheetsDB_v1';
+    const PAPER_STORE_NAME = 'pdf_containers';
+
+    function openPaperDB() {
+        return new Promise((resolve, reject) => {
+            if (!window.indexedDB) {
+                reject(new Error("IndexedDB not supported in this browser."));
+                return;
+            }
+            const req = indexedDB.open(PAPER_DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(PAPER_STORE_NAME)) {
+                    db.createObjectStore(PAPER_STORE_NAME, { keyPath: 'id' });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function savePaperContainerToDB(copyKey, idx, containerObj) {
+        const db = await openPaperDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(PAPER_STORE_NAME, 'readwrite');
+            const store = tx.objectStore(PAPER_STORE_NAME);
+            const record = {
+                id: `${copyKey}_${idx}`,
+                copyKey: copyKey,
+                idx: idx,
+                sheetTitle: containerObj.sheetTitle,
+                fileName: containerObj.fileName,
+                fileType: containerObj.fileType || '',
+                fileSize: containerObj.fileSize,
+                fileBlob: containerObj.fileBlob,
+                gridVisible: containerObj.gridVisible !== false,
+                parsedHeaders: containerObj.parsedHeaders || null,
+                parsedRows: containerObj.parsedRows || null,
+                updatedAt: Date.now()
+            };
+            store.put(record);
+            tx.oncomplete = () => resolve(record);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function deletePaperContainerFromDB(copyKey, idx) {
+        const db = await openPaperDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(PAPER_STORE_NAME, 'readwrite');
+            const store = tx.objectStore(PAPER_STORE_NAME);
+            store.delete(`${copyKey}_${idx}`);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function loadAllPaperContainersFromDB() {
+        try {
+            const db = await openPaperDB();
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(PAPER_STORE_NAME, 'readonly');
+                const store = tx.objectStore(PAPER_STORE_NAME);
+                const req = store.getAll();
+                req.onsuccess = () => {
+                    const records = req.result || [];
+                    records.forEach(rec => {
+                        if (paperSheetsData[rec.copyKey] && paperSheetsData[rec.copyKey][rec.idx]) {
+                            const target = paperSheetsData[rec.copyKey][rec.idx];
+                            target.sheetTitle = rec.sheetTitle || target.sheetTitle;
+                            target.fileName = rec.fileName || "";
+                            target.fileType = rec.fileType || (rec.fileBlob && rec.fileBlob.type) || "";
+                            target.fileSize = rec.fileSize || (rec.fileBlob && rec.fileBlob.size) || 0;
+                            target.fileBlob = rec.fileBlob || null;
+                            target.gridVisible = rec.gridVisible !== undefined ? rec.gridVisible : true;
+                            target.parsedHeaders = rec.parsedHeaders || null;
+                            target.parsedRows = rec.parsedRows || null;
+                            target.isSaved = Boolean(rec.fileBlob || rec.fileName || rec.parsedRows);
+                            target.updatedAt = rec.updatedAt || null;
+                        }
+                    });
+                    resolve();
+                };
+                req.onerror = () => reject(req.error);
+            });
+        } catch (err) {
+            console.warn("Could not load saved files from IndexedDB:", err);
+        }
+    }
+    
+    // Completely independent scratchpad storage for folder_sheet.nrep
+    let folderSheetsData = {
+        A: Array(TOTAL_FOLDERS).fill("").map((_, i) => ({
+            subjectName: defaultSubjectNames[i] || ("Subject " + (i + 1)),
+            students: Array(TOTAL_STUDENTS).fill("").map(() => ({ name: "", scoreSheet: { ca1: "", ca2: "", ca3: "", exam: "" } }))
+        })),
+        B: Array(TOTAL_FOLDERS).fill("").map((_, i) => ({
+            subjectName: defaultSubjectNames[i] || ("Subject " + (i + 1)),
+            students: Array(TOTAL_STUDENTS).fill("").map(() => ({ name: "", scoreSheet: { ca1: "", ca2: "", ca3: "", exam: "" } }))
+        })),
+        C: Array(TOTAL_FOLDERS).fill("").map((_, i) => ({
+            subjectName: defaultSubjectNames[i] || ("Subject " + (i + 1)),
+            students: Array(TOTAL_STUDENTS).fill("").map(() => ({ name: "", scoreSheet: { ca1: "", ca2: "", ca3: "", exam: "" } }))
+        }))
+    };
+    
+    let reportData = workspaces.A;
+    let globalReceivedPayloads = [];
+
+    function createEmptyWorkspace() {
+        return {
+            school: "", master: "", classMeta: "", session: "",
+            folders: Array(TOTAL_FOLDERS).fill("").map((_, i) => ({
+                subjectName: defaultSubjectNames[i] || ("Subject " + (i + 1)),
+                students: Array(TOTAL_STUDENTS).fill("").map(() => ({
+                    scoreSheet: { ca1: "", ca2: "", ca3: "", exam: "" }
+                }))
+            })),
+            subjects: Array(TOTAL_FOLDERS).fill("").map((_, i) => defaultSubjectNames[i] || ("Subject " + (i + 1))),
+            students: Array(TOTAL_STUDENTS).fill("").map(() => ({
+                name: "", 
+                scores: Array(TOTAL_FOLDERS).fill("").map(() => ({ ca1: "", ca2: "", ca3: "", exam: "" })),
+                overallTotal: 0, average: 0, position: "-"
+            }))
+        };
+    }
+
+    async function initializeLedgerApp() {
+        ['A', 'B', 'C'].forEach(key => {
+            const saved = localStorage.getItem('nrep_ledger_state_' + key);
+            if (saved) {
+                try { 
+                    let parsed = JSON.parse(saved);
+                    if(!parsed.folders || parsed.folders.length !== TOTAL_FOLDERS) {
+                        parsed.folders = Array(TOTAL_FOLDERS).fill("").map((_, i) => ({
+                            subjectName: parsed.subjects && parsed.subjects[i] ? parsed.subjects[i] : (defaultSubjectNames[i] || ("Subject " + (i + 1))),
+                            students: Array(TOTAL_STUDENTS).fill("").map(() => ({
+                                scoreSheet: { ca1: "", ca2: "", ca3: "", exam: "" }
+                            }))
+                        }));
+                    }
+                    workspaces[key] = parsed; 
+                } catch(e) { localStorage.removeItem('nrep_ledger_state_' + key); }
+            }
+
+            const fsSaved = localStorage.getItem('nrep_folder_sheets_data_' + key);
+            if(fsSaved) {
+                try { folderSheetsData[key] = JSON.parse(fsSaved); } catch(e) {}
+            }
+
+            for(let f=0; f<TOTAL_FOLDERS; f++) {
+                const folderSaved = localStorage.getItem(`nrep_folder_${key}_${f}`);
+                if(folderSaved) {
+                    try {
+                        const parsedFolder = JSON.parse(folderSaved);
+                        workspaces[key].folders[f] = parsedFolder;
+                    } catch(err) {}
+                }
+            }
+        });
+
+        await loadAllPaperContainersFromDB();
+
+        reportData = workspaces[activeCopyKey];
+        recalculateAnalyticsAndRankings(); 
+        buildPaperSheetTabs();
+        buildPaperSheetPanels();
+        populateScoreSheetPaperSelector();
+        buildFolderTabs();
+        buildFolderPanels();
+        buildFolderSheetTabs();
+        buildFolderSheetPanels();
+        buildCumulativeGrid(); 
+        populateStudentSelectors(); 
+        initSignatures();
+    }
+
+    window.onload = function() {
+        document.getElementById('authGate').style.display = 'flex';
+        document.getElementById('appContainer').style.display = 'none';
+        switchAuthMode('login');
+    };
+
+    function switchWorkspace(copyKey) {
+        activeCopyKey = copyKey;
+        reportData = workspaces[copyKey];
+        
+        document.getElementById('wsBtnA').className = copyKey === 'A' ? 'ws-btn active-a' : 'ws-btn';
+        document.getElementById('wsBtnB').className = copyKey === 'B' ? 'ws-btn active-b' : 'ws-btn';
+        document.getElementById('wsBtnC').className = copyKey === 'C' ? 'ws-btn active-c' : 'ws-btn';
+        document.getElementById('aiStatus').innerText = "Status: Switched to Copy " + copyKey;
+        
+        recalculateAnalyticsAndRankings();
+        buildPaperSheetTabs();
+        buildPaperSheetPanels();
+        populateScoreSheetPaperSelector();
+        buildFolderTabs();
+        buildFolderPanels();
+        buildFolderSheetTabs();
+        buildFolderSheetPanels();
+        buildCumulativeGrid();
+        populateStudentSelectors();
+        loadStudentReportCard();
+    }
+
+    // --- PAPER SHEET (12 CONTAINERS — FULL SHEET GRID DISPLAY) ---
+    function formatFileSize(bytes) {
+        if (!bytes) return '0 KB';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function formatUploadTime(ts) {
+        if (!ts) return 'Just now';
+        try {
+            return new Date(ts).toLocaleString([], {
+                year: 'numeric',
+                month: 'short',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        } catch (e) {
+            return 'Uploaded';
+        }
+    }
+
+    function parseDelimitedText(text) {
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+        if (lines.length < 2) return null;
+        const delimiter = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
+        const rows = lines.map(line => line.split(delimiter).map(cell => cell.trim().replace(/^"|"$/g, '')));
+        if (rows[0].length < 2) return null;
+        return {
+            headers: rows[0],
+            rows: rows.slice(1)
+        };
+    }
+
+    async function extractSheetDataFromFile(file, idx) {
+        const lower = (file.name || '').toLowerCase();
+        const isTextLike = lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt') || lower.endsWith('.json') || (file.type && file.type.startsWith('text/'));
+
+        if (isTextLike && file.size < 2 * 1024 * 1024 && typeof file.text === 'function') {
+            try {
+                const rawText = await file.text();
+                if (lower.endsWith('.json')) {
+                    const jsonObj = JSON.parse(rawText);
+                    if (Array.isArray(jsonObj) && jsonObj.length > 0 && typeof jsonObj[0] === 'object') {
+                        const headers = Object.keys(jsonObj[0]);
+                        const rows = jsonObj.map(item => headers.map(h => item[h] !== undefined ? String(item[h]) : ''));
+                        return { headers, rows };
+                    }
+                } else {
+                    const parsed = parseDelimitedText(rawText);
+                    if (parsed) return parsed;
+                }
+            } catch (e) {
+                console.warn("Could not parse text file directly:", e);
+            }
+        }
+
+        // Fallback to the loaded subject folder's rows & columns (names, CA1-CA3, Exam, Total)
+        const folder = reportData.folders[idx];
+        const rows = [];
+        for (let r = 0; r < TOTAL_STUDENTS; r++) {
+            const stName = (folder && folder.students[r] && folder.students[r].name) ? folder.students[r].name : (reportData.students[r].name || "");
+            const ss = (folder && folder.students[r] && folder.students[r].scoreSheet) ? folder.students[r].scoreSheet : { ca1: "", ca2: "", ca3: "", exam: "" };
+            rows.push({
+                name: stName,
+                ca1: ss.ca1 !== undefined ? ss.ca1 : "",
+                ca2: ss.ca2 !== undefined ? ss.ca2 : "",
+                ca3: ss.ca3 !== undefined ? ss.ca3 : "",
+                exam: ss.exam !== undefined ? ss.exam : ""
+            });
+        }
+        return { headers: null, rows };
+    }
+
+    function buildPaperSheetTabs() {
+        const bar = document.getElementById('paperSheetTabsBar');
+        if (!bar) return;
+        bar.innerHTML = "";
+        const containers = paperSheetsData[activeCopyKey];
+        for (let i = 0; i < TOTAL_FOLDERS; i++) {
+            const btn = document.createElement('button');
+            btn.className = `folder-tab-btn ${i === activePaperSheetIdx ? 'active' : ''}`;
+            const title = containers[i].sheetTitle || (`Sheet ${i + 1}`);
+            const hasFile = Boolean(containers[i].fileBlob || containers[i].fileName || containers[i].parsedRows) ? ' ✅' : '';
+            btn.innerText = `📄 P${i + 1}: ${title}${hasFile}`;
+            btn.onclick = () => switchPaperSheet(i);
+            bar.appendChild(btn);
+        }
+    }
+
+    function switchPaperSheet(idx) {
+        activePaperSheetIdx = idx;
+        buildPaperSheetTabs();
+        buildPaperSheetPanels();
+    }
+
+    async function togglePaperSheetGridDisplay(idx) {
+        const container = paperSheetsData[activeCopyKey][idx];
+        container.gridVisible = container.gridVisible === false ? true : false;
+        if (container.fileBlob || container.fileName || container.parsedRows) {
+            try {
+                await savePaperContainerToDB(activeCopyKey, idx, container);
+            } catch (e) {}
+        }
+        buildPaperSheetPanels();
+    }
+
+    async function updatePaperSheetTitle(idx, newTitle) {
+        const container = paperSheetsData[activeCopyKey][idx];
+        container.sheetTitle = newTitle;
+        buildPaperSheetTabs();
+        populateScoreSheetPaperSelector();
+
+        if (container.fileBlob || container.fileName || container.parsedRows) {
+            try {
+                const savedRec = await savePaperContainerToDB(activeCopyKey, idx, container);
+                container.isSaved = true;
+                container.updatedAt = savedRec.updatedAt;
+            } catch (err) {
+                console.warn("Auto-save title failed:", err);
+            }
+        }
+    }
+
+    // Automatic Upload on File Selection (Acode WebView crash-safe)
+    async function handlePaperFileSelect(idx, inputEl) {
+        const file = inputEl.files && inputEl.files[0];
+        if (!file) return;
+
+        const container = paperSheetsData[activeCopyKey][idx];
+        container.fileBlob = file;
+        container.fileName = file.name;
+        container.fileType = file.type || (file.name.includes('.') ? file.name.split('.').pop().toUpperCase() : 'FILE');
+        container.fileSize = file.size || 0;
+        container.gridVisible = true;
+        container.updatedAt = Date.now();
+
+        document.getElementById('aiStatus').innerText = `Status: Auto-uploading "${file.name}" into P${idx + 1}...`;
+
+        const extracted = await extractSheetDataFromFile(file, idx);
+        container.parsedHeaders = extracted.headers;
+        container.parsedRows = extracted.rows;
+
+        try {
+            const savedRec = await savePaperContainerToDB(activeCopyKey, idx, container);
+            container.isSaved = true;
+            container.updatedAt = savedRec.updatedAt;
+            document.getElementById('aiStatus').innerText = `Status: Uploaded & Saved "${file.name}" on P${idx + 1}`;
+        } catch (err) {
+            container.isSaved = false;
+            document.getElementById('aiStatus').innerText = `Status: Uploaded "${file.name}" into P${idx + 1}`;
+        }
+
+        buildPaperSheetTabs();
+        buildPaperSheetPanels();
+        populateScoreSheetPaperSelector();
+    }
+
+    async function savePaperSheetData(idx) {
+        const container = paperSheetsData[activeCopyKey][idx];
+        if (!container.fileBlob && !container.fileName && !container.parsedRows) {
+            alert("Please choose a file first before saving.");
+            return;
+        }
+
+        try {
+            const savedRec = await savePaperContainerToDB(activeCopyKey, idx, container);
+            container.isSaved = true;
+            container.updatedAt = savedRec.updatedAt;
+            document.getElementById('aiStatus').innerText = `Status: Saved "${container.fileName}" on Paper Sheet P${idx + 1} (Copy ${activeCopyKey})`;
+            buildPaperSheetPanels();
+            populateScoreSheetPaperSelector();
+            alert(`Saved "${container.fileName}" on Paper Sheet P${idx + 1}!`);
+        } catch (err) {
+            alert("Failed to save file locally: " + (err && err.message ? err.message : err));
+        }
+    }
+
+    async function clearPaperSheetData(idx) {
+        const container = paperSheetsData[activeCopyKey][idx];
+        if (!container.fileBlob && !container.fileName && !container.isSaved && !container.parsedRows) {
+            alert("This sheet container is already empty.");
+            return;
+        }
+
+        if (!confirm(`Clear uploaded file data from Paper Sheet P${idx + 1}?`)) {
+            return;
+        }
+
+        try {
+            await deletePaperContainerFromDB(activeCopyKey, idx);
+            container.fileBlob = null;
+            container.fileName = "";
+            container.fileType = "";
+            container.fileSize = 0;
+            container.parsedHeaders = null;
+            container.parsedRows = null;
+            container.isSaved = false;
+            container.updatedAt = null;
+
+            document.getElementById('aiStatus').innerText = `Status: Cleared Paper Sheet P${idx + 1} (Copy ${activeCopyKey})`;
+            buildPaperSheetTabs();
+            buildPaperSheetPanels();
+            populateScoreSheetPaperSelector();
+        } catch (err) {
+            alert("Error clearing saved data: " + (err && err.message ? err.message : err));
+        }
+    }
+
+    function updatePaperGridCell(pIdx, rIdx, field, val) {
+        const container = paperSheetsData[activeCopyKey][pIdx];
+        if (!container.parsedRows || !container.parsedRows[rIdx]) return;
+
+        if (typeof field === 'number') {
+            container.parsedRows[rIdx][field] = val;
+            return;
+        }
+
+        container.parsedRows[rIdx][field] = val;
+        if (field === 'name') {
+            handleGlobalStudentNameInput(rIdx, val);
+        } else {
+            updateFolderScore(pIdx, rIdx, field, val);
+            const ss = container.parsedRows[rIdx];
+            const caTotal = (parseFloat(ss.ca1) || 0) + (parseFloat(ss.ca2) || 0) + (parseFloat(ss.ca3) || 0);
+            const total = caTotal + (parseFloat(ss.exam) || 0);
+            const caEl = document.getElementById(`ps_catotal_${pIdx}_${rIdx}`);
+            const totEl = document.getElementById(`ps_total_${pIdx}_${rIdx}`);
+            if (caEl) caEl.innerText = caTotal || '-';
+            if (totEl) totEl.innerText = total || '-';
+        }
+    }
+
+    function renderPaperSheetGridHtml(pIdx, container) {
+        if (container.parsedHeaders && Array.isArray(container.parsedHeaders) && Array.isArray(container.parsedRows)) {
+            const thCells = container.parsedHeaders.map(h => `<th>${escapeHtml(h)}</th>`).join('');
+            const trCells = container.parsedRows.map((rowArr, rIdx) => {
+                const cells = container.parsedHeaders.map((_, cIdx) => {
+                    const cellVal = (Array.isArray(rowArr) && rowArr[cIdx] !== undefined) ? rowArr[cIdx] : '';
+                    return `<td><input type="text" class="${cIdx === 0 ? 'name-input' : 'score-input'}" value="${escapeHtml(cellVal)}" oninput="updatePaperGridCell(${pIdx}, ${rIdx}, ${cIdx}, this.value)"></td>`;
+                }).join('');
+                return `<tr><td>${rIdx + 1}</td>${cells}</tr>`;
+            }).join('');
+
+            return `
+                <div class="table-wrapper">
+                    <table class="cumulative-grid">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">S/N</th>
+                                ${thCells}
+                            </tr>
+                        </thead>
+                        <tbody>${trCells}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        const folder = reportData.folders[pIdx];
+        let rowsHtml = "";
+        for (let r = 0; r < TOTAL_STUDENTS; r++) {
+            const stName = (container.parsedRows && container.parsedRows[r] && container.parsedRows[r].name !== undefined)
+                ? container.parsedRows[r].name
+                : ((folder && folder.students[r] && folder.students[r].name) || reportData.students[r].name || "");
+            const ss = (container.parsedRows && container.parsedRows[r] && container.parsedRows[r].name !== undefined)
+                ? container.parsedRows[r]
+                : ((folder && folder.students[r] && folder.students[r].scoreSheet) || { ca1: "", ca2: "", ca3: "", exam: "" });
+
+            const caTotal = (parseFloat(ss.ca1) || 0) + (parseFloat(ss.ca2) || 0) + (parseFloat(ss.ca3) || 0);
+            const total = caTotal + (parseFloat(ss.exam) || 0);
+
+            rowsHtml += `
+                <tr>
+                    <td>${r + 1}</td>
+                    <td style="text-align: left;"><input type="text" class="name-input name-sync-row-${r}" placeholder="..." value="${escapeHtml(stName)}" oninput="updatePaperGridCell(${pIdx}, ${r}, 'name', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca1)}" oninput="updatePaperGridCell(${pIdx}, ${r}, 'ca1', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca2)}" oninput="updatePaperGridCell(${pIdx}, ${r}, 'ca2', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca3)}" oninput="updatePaperGridCell(${pIdx}, ${r}, 'ca3', this.value)"></td>
+                    <td class="ca-total-cell" id="ps_catotal_${pIdx}_${r}">${caTotal || '-'}</td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.exam)}" oninput="updatePaperGridCell(${pIdx}, ${r}, 'exam', this.value)"></td>
+                    <td class="total-cell" id="ps_total_${pIdx}_${r}">${total || '-'}</td>
+                </tr>
+            `;
+        }
+
+        return `
+            <div class="table-wrapper">
+                <table class="cumulative-grid">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;">S/N</th>
+                            <th>Student Name</th>
+                            <th colspan="6">Sheet: ${escapeHtml(container.sheetTitle || ('Sheet ' + (pIdx + 1)))}</th>
+                        </tr>
+                        <tr>
+                            <th></th>
+                            <th></th>
+                            <th>CA1 (20)</th>
+                            <th>CA2 (20)</th>
+                            <th>CA3 (20)</th>
+                            <th>TOTAL CA (60)</th>
+                            <th>EXAM (40)</th>
+                            <th>TOTAL (100)</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    function buildPaperSheetPanels() {
+        const host = document.getElementById('paperSheetPanelsContainer');
+        if (!host) return;
+        host.innerHTML = "";
+
+        const containers = paperSheetsData[activeCopyKey];
+        for (let i = 0; i < TOTAL_FOLDERS; i++) {
+            const item = containers[i];
+            const panel = document.createElement('div');
+            panel.className = `folder-content-panel ${i === activePaperSheetIdx ? 'active' : ''}`;
+
+            const hasFile = Boolean(item.fileBlob || item.fileName || item.parsedRows);
+            const gridActive = hasFile && (item.gridVisible !== false);
+
+            let statusClass = 'paper-status-badge';
+            let statusText = 'Empty (No file uploaded)';
+            if (hasFile) {
+                if (item.isSaved) {
+                    statusClass += ' saved';
+                    statusText = `✅ Uploaded & Saved (${formatFileSize(item.fileSize)})`;
+                } else {
+                    statusClass += ' unsaved';
+                    statusText = `✅ Uploaded (${formatFileSize(item.fileSize)})`;
+                }
+            }
+
+            const viewerContent = hasFile
+                ? `<div class="paper-loaded-card">
+                        <div class="paper-loaded-title">
+                            <span>✅ LOADED SHEET — ${escapeHtml(item.fileName || item.sheetTitle)}</span>
+                            <span style="font-size:0.75rem; background:#22863a; color:#fff; padding:2px 8px; border-radius:3px;">${formatFileSize(item.fileSize)}</span>
+                        </div>
+                        <div class="paper-loaded-meta">
+                            <strong>File:</strong> ${escapeHtml(item.fileName || 'Sheet')} | <strong>Sheet:</strong> ${escapeHtml(item.sheetTitle)} | <strong>Uploaded:</strong> ${escapeHtml(formatUploadTime(item.updatedAt))}
+                        </div>
+                   </div>
+                   <div id="paperSheetGrid_${i}" class="paper-sheet-grid-wrapper ${gridActive ? 'active' : ''}">
+                        ${renderPaperSheetGridHtml(i, item)}
+                   </div>`
+                : `<div class="paper-empty-state">
+                        <div style="font-size: 2rem; margin-bottom: 8px;">📂</div>
+                        <div><strong>Paper Sheet Container P${i + 1}</strong></div>
+                        <div>Tap <strong>Choose File</strong> above — your file will automatically upload and display all rows, student names, and scores in the sheet grid.</div>
+                   </div>`;
+
+            panel.innerHTML = `
+                <div class="paper-sheet-card">
+                    <div class="paper-toolbar">
+                        <div class="paper-title-group">
+                            <span style="font-weight:bold; color:var(--accent); font-size:0.85rem;">Sheet P${i + 1}:</span>
+                            <input type="text" class="paper-title-input" value="${escapeHtml(item.sheetTitle)}" onchange="updatePaperSheetTitle(${i}, this.value)" placeholder="Sheet title...">
+                            <span id="paperStatusBadge_${i}" class="${statusClass}">${statusText}</span>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="icon-btn primary" id="togglePaperGridBtn_${i}" onclick="togglePaperSheetGridDisplay(${i})" title="Display all columns, rows, student names, and scores of the uploaded sheet">📊 ${gridActive ? 'Hide Sheet Grid' : 'Display Sheet Grid'}</button>
+                            <button type="button" class="icon-btn success" onclick="savePaperSheetData(${i})" title="Save sheet data">💾 Save Data</button>
+                            <button type="button" class="icon-btn danger" onclick="clearPaperSheetData(${i})" title="Clear saved data">🗑️ Clear Saved Data</button>
+                        </div>
+                    </div>
+
+                    <div class="paper-file-bar">
+                        <label style="font-size:0.82rem; font-weight:bold; color:var(--accent);">📱 Choose File (Auto-Upload):</label>
+                        <input type="file" class="paper-file-input" accept=".csv,.tsv,.txt,.json,.pdf,application/pdf,image/*,.doc,.docx,.xls,.xlsx" onchange="handlePaperFileSelect(${i}, this)">
+                    </div>
+
+                    <div class="paper-viewer-box">
+                        ${viewerContent}
+                    </div>
+                </div>
+            `;
+            host.appendChild(panel);
+        }
+    }
+
+    // --- SCORE SHEET TOP BAR SELECTION FROM paper_sheet.nrep ---
+    function populateScoreSheetPaperSelector() {
+        const sel = document.getElementById('scoreSheetPaperSelector');
+        if (!sel) return;
+        const currentVal = sel.value;
+        const containers = paperSheetsData[activeCopyKey];
+        sel.innerHTML = '<option value="">-- select_paper_sheet --</option>';
+        for (let i = 0; i < TOTAL_FOLDERS; i++) {
+            const p = containers[i];
+            const title = p.sheetTitle || (`Sheet ${i + 1}`);
+            const fileTag = p.fileName ? ` [${p.fileName}]` : ' (Empty)';
+            sel.innerHTML += `<option value="${i}">P${i + 1}: ${escapeHtml(title)}${escapeHtml(fileTag)}</option>`;
+        }
+        if (currentVal !== "") sel.value = currentVal;
+    }
+
+    function importSelectedPaperToScoreSheet() {
+        const sel = document.getElementById('scoreSheetPaperSelector');
+        if (!sel || sel.value === "") {
+            alert("Please select a paper from the dropdown first!");
+            return;
+        }
+        const idx = parseInt(sel.value);
+        const paper = paperSheetsData[activeCopyKey][idx];
+        if (!paper) return;
+
+        activeFolderIdx = idx;
+        if (paper.sheetTitle) {
+            reportData.folders[idx].subjectName = paper.sheetTitle;
+            reportData.subjects[idx] = paper.sheetTitle;
+        }
+        buildFolderTabs();
+        buildFolderPanels();
+
+        const refBox = document.getElementById('scorePaperRefBox');
+        const refTitle = document.getElementById('scorePaperRefTitle');
+        const refDetails = document.getElementById('scorePaperRefDetails');
+
+        activeImportedPaperRefIdx = idx;
+        if (refBox && refTitle && refDetails) {
+            refTitle.textContent = `📄 Imported Paper P${idx + 1}: ${paper.sheetTitle}`;
+            refDetails.innerHTML = paper.fileName
+                ? `Uploaded File: <strong>${escapeHtml(paper.fileName)}</strong> (${formatFileSize(paper.fileSize)}) — synced with Folder F${idx + 1}.`
+                : `Synced title with Folder F${idx + 1}. No file uploaded on P${idx + 1} yet.`;
+            refBox.classList.add('active');
+        }
+
+        document.getElementById('aiStatus').innerText = `Status: Imported Paper P${idx + 1} (${paper.sheetTitle}) into score_sheet.nrep`;
+    }
+
+    function importAllPapersToScoreSheet() {
+        const containers = paperSheetsData[activeCopyKey];
+        for (let i = 0; i < TOTAL_FOLDERS; i++) {
+            if (containers[i].sheetTitle) {
+                reportData.folders[i].subjectName = containers[i].sheetTitle;
+                reportData.subjects[i] = containers[i].sheetTitle;
+            }
+        }
+        buildFolderTabs();
+        buildFolderPanels();
+        buildCumulativeGrid();
+        alert("All 12 papers from paper_sheet.nrep synchronized onto score_sheet.nrep!");
+    }
+
+    function jumpToImportedPaperSheet() {
+        if (activeImportedPaperRefIdx === null) return;
+        activePaperSheetIdx = activeImportedPaperRefIdx;
+        paperSheetsData[activeCopyKey][activePaperSheetIdx].gridVisible = true;
+        switchTab('paperSheet');
+    }
+
+    function closeScorePaperRefBox() {
+        const refBox = document.getElementById('scorePaperRefBox');
+        if (refBox) refBox.classList.remove('active');
+        activeImportedPaperRefIdx = null;
+    }
+
+    // --- SCORE SHEET & FOLDER SHEET LOGIC ---
+    function buildFolderTabs() {
+        const bar = document.getElementById('folderTabsBar');
+        if(!bar) return;
+        bar.innerHTML = "";
+        for(let i = 0; i < TOTAL_FOLDERS; i++) {
+            let btn = document.createElement('button');
+            btn.className = `folder-tab-btn ${i === activeFolderIdx ? 'active' : ''}`;
+            let subName = reportData.folders[i].subjectName || (`Folder ${i+1}`);
+            btn.innerText = `📁 F${i+1}: ${subName}`;
+            btn.onclick = () => switchFolder(i);
+            bar.appendChild(btn);
+        }
+    }
+
+    function switchFolder(idx) {
+        activeFolderIdx = idx;
+        buildFolderTabs();
+        buildFolderPanels();
+    }
+
+    function buildFolderSheetTabs() {
+        const bar = document.getElementById('folderSheetTabsBar');
+        if(!bar) return;
+        bar.innerHTML = "";
+        const fsData = folderSheetsData[activeCopyKey];
+        for(let i = 0; i < TOTAL_FOLDERS; i++) {
+            let btn = document.createElement('button');
+            btn.className = `folder-tab-btn ${i === activeFolderSheetIdx ? 'active' : ''}`;
+            let subName = fsData[i].subjectName || (`Subject ${i+1}`);
+            btn.innerText = `📂 S${i+1}: ${subName}`;
+            btn.onclick = () => switchFolderSheet(i);
+            bar.appendChild(btn);
+        }
+    }
+
+    function switchFolderSheet(idx) {
+        activeFolderSheetIdx = idx;
+        buildFolderSheetTabs();
+        buildFolderSheetPanels();
+    }
+
+    function buildFolderPanels() {
+        const container = document.getElementById('folderPanelsContainer');
+        if(!container) return;
+        container.innerHTML = "";
+
+        for(let f = 0; f < TOTAL_FOLDERS; f++) {
+            const folder = reportData.folders[f];
+            let panel = document.createElement('div');
+            panel.className = `folder-content-panel ${f === activeFolderIdx ? 'active' : ''}`;
+            
+            panel.innerHTML = `
+                <div class="sheet-meta-box">
+                    <div class="sheet-meta-field"><label>SCHOOL:</label><input type="text" value="${escapeHtml(reportData.school || '')}" placeholder="Enter school name..." oninput="updateMetaField('school', this.value)"></div>
+                    <div class="sheet-meta-field"><label>CLASS:</label><input type="text" value="${escapeHtml(reportData.classMeta || '')}" placeholder="Enter class..." oninput="updateMetaField('classMeta', this.value)"></div>
+                    <div class="sheet-meta-field"><label>MASTER:</label><input type="text" value="${escapeHtml(reportData.master || '')}" placeholder="Enter class master..." oninput="updateMetaField('master', this.value)"></div>
+                    <div class="sheet-meta-field"><label>SESSION:</label><input type="text" value="${escapeHtml(reportData.session || '')}" placeholder="Enter session/term..." oninput="updateMetaField('session', this.value)"></div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="cumulative-grid">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">S/N</th>
+                                <th>Student Name</th>
+                                <th colspan="6">
+                                    Subject / Folder Name: <input type="text" value="${escapeHtml(folder.subjectName)}" onchange="updateFolderSubjectName(${f}, this.value)" style="background:transparent; color:var(--accent); border:1px dashed var(--border); text-align:center; font-weight:bold; width:220px; padding:2px;">
+                                </th>
+                            </tr>
+                            <tr>
+                                <th></th>
+                                <th></th>
+                                <th>CA1 (20)</th>
+                                <th>CA2 (20)</th>
+                                <th>CA3 (20)</th>
+                                <th>TOTAL CA (60)</th>
+                                <th>EXAM (40)</th>
+                                <th>TOTAL (100)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${getFolderScoreGridRowsHtml(f)}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            container.appendChild(panel);
+        }
+    }
+
+    function buildFolderSheetPanels() {
+        const container = document.getElementById('folderSheetPanelsContainer');
+        if(!container) return;
+        container.innerHTML = "";
+
+        const fsData = folderSheetsData[activeCopyKey];
+        for(let f = 0; f < TOTAL_FOLDERS; f++) {
+            const folderSheet = fsData[f];
+            let panel = document.createElement('div');
+            panel.className = `folder-content-panel ${f === activeFolderSheetIdx ? 'active' : ''}`;
+            
+            panel.innerHTML = `
+                <div class="sheet-meta-box">
+                    <div class="sheet-meta-field"><label>SCHOOL:</label><input type="text" value="${escapeHtml(reportData.school || '')}" placeholder="Enter school name..." oninput="updateMetaField('school', this.value)"></div>
+                    <div class="sheet-meta-field"><label>CLASS:</label><input type="text" value="${escapeHtml(reportData.classMeta || '')}" placeholder="Enter class..." oninput="updateMetaField('classMeta', this.value)"></div>
+                    <div class="sheet-meta-field"><label>MASTER:</label><input type="text" value="${escapeHtml(reportData.master || '')}" placeholder="Enter class master..." oninput="updateMetaField('master', this.value)"></div>
+                    <div class="sheet-meta-field"><label>SESSION:</label><input type="text" value="${escapeHtml(reportData.session || '')}" placeholder="Enter session/term..." oninput="updateMetaField('session', this.value)"></div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="cumulative-grid">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">S/N</th>
+                                <th>Student Name</th>
+                                <th colspan="6">
+                                    Folder Sheet Subject: <input type="text" value="${escapeHtml(folderSheet.subjectName)}" onchange="updateFolderSheetSubjectName(${f}, this.value)" style="background:transparent; color:var(--accent); border:1px dashed var(--border); text-align:center; font-weight:bold; width:220px; padding:2px;">
+                                </th>
+                            </tr>
+                            <tr>
+                                <th></th>
+                                <th></th>
+                                <th>CA1 (20)</th>
+                                <th>CA2 (20)</th>
+                                <th>CA3 (20)</th>
+                                <th>TOTAL CA (60)</th>
+                                <th>EXAM (40)</th>
+                                <th>TOTAL (100)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${getFolderSheetScoreGridRowsHtml(f)}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            container.appendChild(panel);
+        }
+    }
+
+    function updateMetaField(fieldKey, val) {
+        reportData[fieldKey] = val;
+        if(document.getElementById('metaCumSchool')) document.getElementById('metaCumSchool').value = reportData.school || '';
+        if(document.getElementById('metaCumMaster')) document.getElementById('metaCumMaster').value = reportData.master || '';
+        if(document.getElementById('metaCumClass')) document.getElementById('metaCumClass').value = reportData.classMeta || '';
+        if(document.getElementById('metaCumSession')) document.getElementById('metaCumSession').value = reportData.session || '';
+    }
+
+    function updateFolderSubjectName(fIdx, val) {
+        reportData.folders[fIdx].subjectName = val;
+        reportData.subjects[fIdx] = val;
+        buildFolderTabs();
+    }
+
+    function updateFolderSheetSubjectName(fIdx, val) {
+        folderSheetsData[activeCopyKey][fIdx].subjectName = val;
+        localStorage.setItem('nrep_folder_sheets_data_' + activeCopyKey, JSON.stringify(folderSheetsData[activeCopyKey]));
+    }
+
+    function getFolderScoreGridRowsHtml(fIdx) {
+        const folder = reportData.folders[fIdx];
+        let html = "";
+        for(let r = 0; r < TOTAL_STUDENTS; r++) {
+            const stName = folder.students[r].name || reportData.students[r].name || "";
+            folder.students[r].name = stName;
+            const ss = folder.students[r].scoreSheet;
+            const caTotal = (parseFloat(ss.ca1)||0) + (parseFloat(ss.ca2)||0) + (parseFloat(ss.ca3)||0);
+            const total = caTotal + (parseFloat(ss.exam)||0);
+
+            html += `
+                <tr>
+                    <td>${r + 1}</td>
+                    <td style="text-align: left;"><input type="text" class="name-input name-sync-row-${r}" placeholder="..." value="${escapeHtml(stName)}" oninput="handleGlobalStudentNameInput(${r}, this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca1)}" oninput="updateFolderScore(${fIdx}, ${r}, 'ca1', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca2)}" oninput="updateFolderScore(${fIdx}, ${r}, 'ca2', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca3)}" oninput="updateFolderScore(${fIdx}, ${r}, 'ca3', this.value)"></td>
+                    <td class="ca-total-cell" id="f_catotal_${fIdx}_${r}">${caTotal || '-'}</td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.exam)}" oninput="updateFolderScore(${fIdx}, ${r}, 'exam', this.value)"></td>
+                    <td class="total-cell" id="f_total_${fIdx}_${r}">${total || '-'}</td>
+                </tr>
+            `;
+        }
+        return html;
+    }
+
+    function getFolderSheetScoreGridRowsHtml(fIdx) {
+        const fsData = folderSheetsData[activeCopyKey];
+        const folderSheet = fsData[fIdx];
+        let html = "";
+        for(let r = 0; r < TOTAL_STUDENTS; r++) {
+            const stName = folderSheet.students[r].name || "";
+            folderSheet.students[r].name = stName;
+            const ss = folderSheet.students[r].scoreSheet;
+            const caTotal = (parseFloat(ss.ca1)||0) + (parseFloat(ss.ca2)||0) + (parseFloat(ss.ca3)||0);
+            const total = caTotal + (parseFloat(ss.exam)||0);
+
+            html += `
+                <tr>
+                    <td>${r + 1}</td>
+                    <td style="text-align: left;"><input type="text" class="name-input" placeholder="..." value="${escapeHtml(stName)}" oninput="updateFolderSheetStudentName(${fIdx}, ${r}, this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca1)}" oninput="updateFolderSheetScore(${fIdx}, ${r}, 'ca1', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca2)}" oninput="updateFolderSheetScore(${fIdx}, ${r}, 'ca2', this.value)"></td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.ca3)}" oninput="updateFolderSheetScore(${fIdx}, ${r}, 'ca3', this.value)"></td>
+                    <td class="ca-total-cell" id="fs_catotal_${fIdx}_${r}">${caTotal || '-'}</td>
+                    <td><input type="number" class="score-input" value="${escapeHtml(ss.exam)}" oninput="updateFolderSheetScore(${fIdx}, ${r}, 'exam', this.value)"></td>
+                    <td class="total-cell" id="fs_total_${fIdx}_${r}">${total || '-'}</td>
+                </tr>
+            `;
+        }
+        return html;
+    }
+
+    function handleGlobalStudentNameInput(rIdx, val) {
+        reportData.students[rIdx].name = val;
+        for(let f=0; f<TOTAL_FOLDERS; f++) {
+            reportData.folders[f].students[rIdx].name = val;
+        }
+
+        document.querySelectorAll(`.name-sync-row-${rIdx}`).forEach(input => {
+            if (input.value !== val) input.value = val;
+        });
+
+        recalculateAnalyticsAndRankings();
+        populateStudentSelectors();
+    }
+
+    function updateFolderSheetStudentName(fIdx, rIdx, val) {
+        folderSheetsData[activeCopyKey][fIdx].students[rIdx].name = val;
+        localStorage.setItem('nrep_folder_sheets_data_' + activeCopyKey, JSON.stringify(folderSheetsData[activeCopyKey]));
+    }
+
+    function updateFolderScore(fIdx, rIdx, type, val) {
+        reportData.folders[fIdx].students[rIdx].scoreSheet[type] = val;
+        reportData.students[rIdx].scores[fIdx][type] = val;
+
+        const ss = reportData.folders[fIdx].students[rIdx].scoreSheet;
+        const caTotal = (parseFloat(ss.ca1)||0) + (parseFloat(ss.ca2)||0) + (parseFloat(ss.ca3)||0);
+        const total = caTotal + (parseFloat(ss.exam)||0);
+
+        const caCell = document.getElementById(`f_catotal_${fIdx}_${rIdx}`);
+        const totCell = document.getElementById(`f_total_${fIdx}_${rIdx}`);
+        if(caCell) caCell.innerText = caTotal || '-';
+        if(totCell) totCell.innerText = total || '-';
+    }
+
+    function updateFolderSheetScore(fIdx, rIdx, type, val) {
+        folderSheetsData[activeCopyKey][fIdx].students[rIdx].scoreSheet[type] = val;
+        localStorage.setItem('nrep_folder_sheets_data_' + activeCopyKey, JSON.stringify(folderSheetsData[activeCopyKey]));
+
+        const ss = folderSheetsData[activeCopyKey][fIdx].students[rIdx].scoreSheet;
+        const caTotal = (parseFloat(ss.ca1)||0) + (parseFloat(ss.ca2)||0) + (parseFloat(ss.ca3)||0);
+        const total = caTotal + (parseFloat(ss.exam)||0);
+
+        const caCell = document.getElementById(`fs_catotal_${fIdx}_${rIdx}`);
+        const totCell = document.getElementById(`fs_total_${fIdx}_${rIdx}`);
+        if(caCell) caCell.innerText = caTotal || '-';
+        if(totCell) totCell.innerText = total || '-';
+    }
+
+    function clearActiveFolderScoresKeepNames() {
+        if(confirm("Clear all scores in active Folder Sheet?")) {
+            reportData.folders[activeFolderIdx].students.forEach(st => {
+                st.scoreSheet = { ca1: "", ca2: "", ca3: "", exam: "" };
+            });
+            buildFolderPanels();
+        }
+    }
+
+    function clearActiveFolderSheetScoresKeepNames() {
+        if(confirm("Clear all scores in active Folder Sheet (.nrep)?")) {
+            folderSheetsData[activeCopyKey][activeFolderSheetIdx].students.forEach(st => {
+                st.scoreSheet = { ca1: "", ca2: "", ca3: "", exam: "" };
+            });
+            localStorage.setItem('nrep_folder_sheets_data_' + activeCopyKey, JSON.stringify(folderSheetsData[activeCopyKey]));
+            buildFolderSheetPanels();
+        }
+    }
+
+    function importSelectedStudentToCumulative() {
+        recalculateAnalyticsAndRankings();
+        buildCumulativeGrid();
+        alert("Student data synchronized onto Cumulative Sheet!");
+    }
+
+    function importAllStudentsToCumulative() {
+        recalculateAnalyticsAndRankings();
+        buildCumulativeGrid();
+        alert("All student data synchronized onto Cumulative Sheet!");
+    }
+
+    function buildCumulativeGrid() {
+        const mH = document.getElementById('mainHeaders'); const sH = document.getElementById('subHeaders'); const gB = document.getElementById('gridBody');
+        if(!mH || !gB) return;
+        
+        if(document.getElementById('metaCumSchool')) document.getElementById('metaCumSchool').value = reportData.school || '';
+        if(document.getElementById('metaCumMaster')) document.getElementById('metaCumMaster').value = reportData.master || '';
+        if(document.getElementById('metaCumClass')) document.getElementById('metaCumClass').value = reportData.classMeta || '';
+        if(document.getElementById('metaCumSession')) document.getElementById('metaCumSession').value = reportData.session || '';
+
+        while(mH.children.length > 2) mH.removeChild(mH.lastChild); sH.innerHTML = ""; gB.innerHTML = "";
+        
+        for(let s = 0; s < TOTAL_FOLDERS; s++) {
+            let th = document.createElement('th'); th.colSpan = 6;
+            th.innerHTML = '<input type="text" value="'+escapeHtml(reportData.subjects[s])+'" onchange="updateCumulativeSubjectName('+s+', this.value)" style="background:transparent; color:var(--accent); border:none; text-align:center; font-weight:bold; width:130px;">';
+            mH.appendChild(th);
+            sH.innerHTML += '<th class="sub-header">CA1</th><th class="sub-header">CA2</th><th class="sub-header">CA3</th><th class="sub-header" style="background:#1a1c20;">T.CA</th><th class="sub-header">EXM</th><th class="sub-header" style="background:#111;">TOT</th>';
+        }
+        mH.innerHTML += '<th>TOTAL</th><th>AVG</th><th>RANK</th><th class="remove-col">ACTION</th>'; 
+        sH.innerHTML += '<th>SUM</th><th>MEAN</th><th>POS</th><th class="remove-col"></th>';
+
+        for(let r = 0; r < TOTAL_STUDENTS; r++) {
+            let tr = document.createElement('tr'); const student = reportData.students[r];
+            let rowHTML = '<td>'+(r + 1)+'</td><td style="text-align: left;"><input type="text" class="name-input name-sync-row-'+r+'" placeholder="..." value="'+escapeHtml(student.name)+'" oninput="handleGlobalStudentNameInput('+r+', this.value)"></td>';
+            for(let s = 0; s < TOTAL_FOLDERS; s++) {
+                const folderScore = reportData.folders[s].students[r].scoreSheet;
+                if(folderScore.ca1 !== "" || folderScore.exam !== "") {
+                    student.scores[s] = folderScore;
+                }
+                const sc = student.scores[s]; 
+                const caTotal = (parseFloat(sc.ca1)||0) + (parseFloat(sc.ca2)||0) + (parseFloat(sc.ca3)||0);
+                const total = caTotal + (parseFloat(sc.exam)||0);
+                rowHTML += '<td><input type="number" class="score-input" value="'+escapeHtml(sc.ca1)+'" oninput="updateGlobalScore('+r+','+s+',\'ca1\',this.value)"></td>'+
+                           '<td><input type="number" class="score-input" value="'+escapeHtml(sc.ca2)+'" oninput="updateGlobalScore('+r+','+s+',\'ca2\',this.value)"></td>'+
+                           '<td><input type="number" class="score-input" value="'+escapeHtml(sc.ca3)+'" oninput="updateGlobalScore('+r+','+s+',\'ca3\',this.value)"></td>'+
+                           '<td class="ca-total-cell" id="catotal-'+r+'-'+s+'">'+(caTotal || '-')+'</td>'+
+                           '<td><input type="number" class="score-input" value="'+escapeHtml(sc.exam)+'" oninput="updateGlobalScore('+r+','+s+',\'exam\',this.value)"></td>'+
+                           '<td class="total-cell" id="total-'+r+'-'+s+'">'+(total || '-')+'</td>';
+            }
+            rowHTML += '<td class="analytics-cell" id="overall-'+r+'">'+(student.overallTotal || '-')+'</td>'+
+                       '<td class="analytics-cell" id="avg-'+r+'">'+(student.average ? student.average + '%' : '-')+'</td>'+
+                       '<td class="analytics-cell" id="pos-'+r+'" style="color:var(--accent);">'+student.position+'</td>'+
+                       '<td class="remove-col"><button class="icon-btn danger" style="padding: 2px 6px; font-size: 0.75rem;" onclick="removeStudentEntry('+r+')">Clear</button></td>';
+            tr.innerHTML = rowHTML; gB.appendChild(tr);
+        }
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function updateCumulativeSubjectName(idx, val) {
+        reportData.subjects[idx] = val;
+        reportData.folders[idx].subjectName = val;
+        buildFolderTabs();
+    }
+
+    function updateGlobalScore(stId, subId, type, val) {
+        reportData.students[stId].scores[subId][type] = val;
+        reportData.folders[subId].students[stId].scoreSheet[type] = val;
+        recalculateAnalyticsAndRankings();
+        
+        const sc = reportData.students[stId].scores[subId];
+        const caTotal = (parseFloat(sc.ca1)||0) + (parseFloat(sc.ca2)||0) + (parseFloat(sc.ca3)||0);
+        const caEl = document.getElementById('catotal-'+stId+'-'+subId);
+        const totEl = document.getElementById('total-'+stId+'-'+subId);
+        const ovEl = document.getElementById('overall-'+stId);
+        const avgEl = document.getElementById('avg-'+stId);
+
+        if(caEl) caEl.innerText = caTotal || '-';
+        if(totEl) totEl.innerText = (caTotal + (parseFloat(sc.exam)||0)) || '-';
+        if(ovEl) ovEl.innerText = reportData.students[stId].overallTotal || '-';
+        if(avgEl) avgEl.innerText = reportData.students[stId].average ? reportData.students[stId].average + '%' : '-';
+        
+        for(let i=0; i<TOTAL_STUDENTS; i++) {
+            const posEl = document.getElementById('pos-'+i);
+            if(posEl) posEl.innerText = reportData.students[i].position;
+        }
+    }
+
+    function removeStudentEntry(idx) {
+        reportData.students[idx].name = "";
+        reportData.students[idx].scores = Array(TOTAL_FOLDERS).fill("").map(() => ({ ca1: "", ca2: "", ca3: "", exam: "" }));
+        reportData.students[idx].overallTotal = 0; reportData.students[idx].average = 0; reportData.students[idx].position = "-";
+        
+        for(let f=0; f<TOTAL_FOLDERS; f++) {
+            reportData.folders[f].students[idx].name = "";
+        }
+
+        recalculateAnalyticsAndRankings();
+        buildCumulativeGrid();
+        populateStudentSelectors();
+    }
+
+    function clearAllScoresKeepNames() {
+        if(confirm("Clear all cumulative scores while keeping names?")) {
+            reportData.students.forEach((student) => {
+                student.scores = Array(TOTAL_FOLDERS).fill("").map(() => ({ ca1: "", ca2: "", ca3: "", exam: "" }));
+                student.overallTotal = 0; student.average = 0; student.position = "-";
+            });
+            reportData.folders.forEach(f => {
+                f.students.forEach(st => st.scoreSheet = { ca1: "", ca2: "", ca3: "", exam: "" });
+            });
+            recalculateAnalyticsAndRankings();
+            buildCumulativeGrid();
+            populateStudentSelectors();
+            loadStudentReportCard();
+        }
+    }
+
+    function recalculateAnalyticsAndRankings() {
+        reportData.students.forEach(st => {
+            let sum = 0; 
+            for(let s=0; s<TOTAL_FOLDERS; s++) {
+                let sc = st.scores[s];
+                sum += (parseFloat(sc.ca1)||0) + (parseFloat(sc.ca2)||0) + (parseFloat(sc.ca3)||0) + (parseFloat(sc.exam)||0);
+            }
+            st.overallTotal = sum; st.average = sum > 0 ? parseFloat((sum / TOTAL_FOLDERS).toFixed(2)) : 0; st.position = "-";
+        });
+        const sorted = reportData.students.map((st, i) => ({ i, total: st.overallTotal, active: st.name.trim() !== "" })).filter(x => x.active && x.total > 0).sort((a, b) => b.total - a.total);
+        sorted.forEach((item, idx) => {
+            if (idx > 0 && item.total === sorted[idx - 1].total) { reportData.students[item.i].position = reportData.students[sorted[idx - 1].i].position; }
+            else { reportData.students[item.i].position = idx + 1; }
+        });
+    }
+
+    function populateStudentSelectors() {
+        const select = document.getElementById('studentSelector');
+        const cumSelect = document.getElementById('cumulativeStudentSelector');
+        [select, cumSelect].forEach(sel => {
+            if(!sel) return;
+            const currentVal = sel.value;
+            sel.innerHTML = '<option value="">-- select_student_row --</option>';
+            for(let i=0; i<TOTAL_STUDENTS; i++) {
+                let label = reportData.students[i].name ? (i+1)+'. '+reportData.students[i].name : 'Row '+(i+1)+' (Empty)';
+                sel.innerHTML += '<option value="'+i+'">'+label+'</option>';
+            }
+            sel.value = currentVal;
+        });
+    }
+
+    function loadStudentReportCard() {
+        const idx = document.getElementById('studentSelector').value; 
+        const body = document.getElementById('rcScoresBody');
+        const recText = document.getElementById('rcRecommendationText');
+        const recIcon = document.getElementById('recIcon');
+
+        if(idx === "") { 
+            body.innerHTML = '<tr><td colspan="7">Select a student entry row above.</td></tr>'; 
+            document.getElementById('rcName').value = "";
+            document.getElementById('rcGrandTotal').innerText = "-";
+            document.getElementById('rcAverage').innerText = "-";
+            document.getElementById('rcPosition').innerText = "-";
+            recText.innerText = "Select a student to view performance recommendation.";
+            recIcon.innerText = "🤖";
+            return; 
+        }
+
+        const student = reportData.students[idx]; 
+        document.getElementById('rcName').value = student.name || 'Row '+(parseInt(idx)+1);
+        document.getElementById('rcGrandTotal').innerText = student.overallTotal; 
+        document.getElementById('rcAverage').innerText = student.average ? student.average + "%" : "-";
+        document.getElementById('rcPosition').innerText = student.position;
+
+        const totalMarks = student.overallTotal;
+        const maxPossible = TOTAL_FOLDERS * 100;
+        const percentage = (totalMarks / maxPossible) * 100;
+
+        if (totalMarks === 0 && student.name === "") {
+            recText.innerText = "No score data entered for this student yet.";
+            recIcon.innerText = "ℹ️";
+        } else if (percentage < 40) {
+            recText.innerText = "Keep Trying — Student needs closer academic monitoring and extra support in weaker subjects.";
+            recIcon.innerText = "📈";
+        } else if (percentage >= 40 && percentage <= 60) {
+            recText.innerText = "Good — Student shows steady academic progress and consistent effort across subjects.";
+            recIcon.innerText = "👍";
+        } else {
+            recText.innerText = "Excellent — Outstanding academic performance and commendable dedication!";
+            recIcon.innerText = "🌟";
+        }
+
+        body.innerHTML = reportData.subjects.map((sub, s) => {
+            const sc = student.scores[s];
+            const ca1 = parseFloat(sc.ca1) || 0;
+            const ca2 = parseFloat(sc.ca2) || 0;
+            const ca3 = parseFloat(sc.ca3) || 0;
+            const caTotal = ca1 + ca2 + ca3;
+            const exam = parseFloat(sc.exam) || 0;
+            const subTotal = caTotal + exam;
+            return '<tr><td style="text-align:left;"><b>'+escapeHtml(sub)+'</b></td><td>'+(sc.ca1!==''?sc.ca1:'-')+'</td><td>'+(sc.ca2!==''?sc.ca2:'-')+'</td><td>'+(sc.ca3!==''?sc.ca3:'-')+'</td><td><b>'+(caTotal||'-')+'</b></td><td>'+(sc.exam!==''?sc.exam:'-')+'</td><td><b>'+(subTotal||'-')+'</b></td></tr>';
+        }).join('');
+    }
+
+    function switchTab(tabId) {
+        ['tab-paper', 'tab-score', 'tab-folder', 'tab-cum', 'tab-ind', 'tab-chat'].forEach(t => document.getElementById(t).classList.remove('active'));
+        ['paperSheetView', 'scoreSheetView', 'folderSheetView', 'cumulativeView', 'individualView', 'roomChatView'].forEach(v => document.getElementById(v).classList.remove('active'));
+        
+        if(tabId === 'paperSheet') {
+            document.getElementById('tab-paper').classList.add('active');
+            document.getElementById('paperSheetView').classList.add('active');
+            buildPaperSheetTabs();
+            buildPaperSheetPanels();
+        } else if(tabId === 'scoreSheet') {
+            document.getElementById('tab-score').classList.add('active');
+            document.getElementById('scoreSheetView').classList.add('active');
+            populateScoreSheetPaperSelector();
+            buildFolderTabs();
+            buildFolderPanels();
+        } else if(tabId === 'folderSheet') {
+            document.getElementById('tab-folder').classList.add('active');
+            document.getElementById('folderSheetView').classList.add('active');
+            buildFolderSheetTabs();
+            buildFolderSheetPanels();
+        } else if(tabId === 'cumulative') { 
+            document.getElementById('tab-cum').classList.add('active'); 
+            document.getElementById('cumulativeView').classList.add('active'); 
+            populateStudentSelectors();
+            buildCumulativeGrid();
+        } else if(tabId === 'individual') { 
+            document.getElementById('tab-ind').classList.add('active'); 
+            document.getElementById('individualView').classList.add('active'); 
+            populateStudentSelectors(); 
+        } else if(tabId === 'roomChat') {
+            document.getElementById('tab-chat').classList.add('active');
+            document.getElementById('roomChatView').classList.add('active');
+        }
+    }
+
+    function saveToBrowserLocalStorage() { 
+        localStorage.setItem('nrep_ledger_state_' + activeCopyKey, JSON.stringify(reportData)); 
+        document.getElementById('aiStatus').innerText = "Status: Copy " + activeCopyKey + " Saved Locally."; 
+        alert("Full project state saved successfully!");
+    }
+
+    function saveActiveFolderStateOnly() {
+        const activeFolderData = reportData.folders[activeFolderIdx];
+        localStorage.setItem(`nrep_folder_${activeCopyKey}_${activeFolderIdx}`, JSON.stringify(activeFolderData));
+        document.getElementById('aiStatus').innerText = `Status: Folder F${activeFolderIdx + 1} Saved Locally.`;
+        alert(`Active Folder F${activeFolderIdx + 1} saved successfully!`);
+    }
+
+    // --- FIREBASE ROOM CHAT & ONLINE BROADCAST SYNC ---
+    const firebaseConfig = {
+        databaseURL: "https://nrep-ledger-engine-default-rtdb.firebaseio.com/"
+    };
+
+    let chatDb = null;
+    let isConnectedToChat = false;
+    let activeRoomRef = null;
+
+    function initFirebaseChat() {
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        chatDb = firebase.database();
+    }
+
+    function connectToChatRoom() {
+        initFirebaseChat();
+        const roomCode = document.getElementById('chatRoomCode').value.trim() || "ROOM-GENERAL";
+        
+        if (activeRoomRef) activeRoomRef.off();
+
+        document.getElementById('chatMessagesBox').innerHTML = '<div style="color: var(--text-muted); text-align: center; margin-top: 20px;">Connected! Waiting for live messages...</div>';
+        document.getElementById('receivedScoresheetBox').innerHTML = '<div style="color: var(--text-muted); text-align: center; margin-top: 20px;">Connected! Waiting for shared scoresheets...</div>';
+        globalReceivedPayloads = [];
+
+        activeRoomRef = chatDb.ref('rooms/' + roomCode);
+        
+        activeRoomRef.child('messages').limitToLast(50).on('child_added', (snapshot) => {
+            appendMessageToChatUI(snapshot.val());
+        });
+
+        activeRoomRef.child('scoresheets').limitToLast(10).on('child_added', (snapshot) => {
+            const payload = snapshot.val();
+            if (payload) {
+                appendReceivedScoresheetToUI(payload);
+            }
+        });
+
+        isConnectedToChat = true;
+        document.getElementById('aiStatus').innerText = "Status: Connected to Room [" + roomCode + "]";
+        alert("Connected to Room: " + roomCode + "!");
+    }
+
+    function sendChatMessage() {
+        if (!isConnectedToChat || !activeRoomRef) {
+            alert("Please click 'Connect Room' first!");
+            return;
+        }
+        const input = document.getElementById('chatMessageInput');
+        const text = input.value.trim();
+        const teacherName = document.getElementById('chatTeacherName').value.trim() || "Teacher";
+        
+        if(!text) return;
+
+        activeRoomRef.child('messages').push({
+            sender: teacherName,
+            text: text,
+            timestamp: Date.now()
+        });
+        input.value = "";
+    }
+
+    function appendMessageToChatUI(msg) {
+        const box = document.getElementById('chatMessagesBox');
+        if(!box) return;
+        if(box.innerHTML.includes('Waiting for live messages') || box.innerHTML.includes('Click "Connect Room"')) box.innerHTML = "";
+        
+        const timeStr = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const isMe = msg.sender === document.getElementById('chatTeacherName').value.trim();
+        
+        let div = document.createElement('div');
+        div.style.padding = "6px 8px";
+        div.style.borderRadius = "4px";
+        div.style.background = isMe ? "#1f382b" : "#252526";
+        div.style.border = "1px solid var(--border)";
+        div.innerHTML = `<div style="font-size:0.7rem; color:var(--accent); font-weight:bold; display:flex; justify-content:space-between;"><span>${escapeHtml(msg.sender)}</span><span>${timeStr}</span></div><div style="margin-top:2px; color:var(--text);">${escapeHtml(msg.text)}</div>`;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function openBroadcastSubjectSelector() {
+        if (!isConnectedToChat || !activeRoomRef) {
+            alert("Please connect to a room first!");
+            return;
+        }
+        const selectEl = document.getElementById('modalSubjectSelect');
+        selectEl.innerHTML = "";
+
+        for(let i = 0; i < TOTAL_FOLDERS; i++) {
+            let subName = reportData.folders[i].subjectName || (`Subject ${i + 1}`);
+            let opt = document.createElement('option');
+            opt.value = i;
+            opt.innerText = `Folder F${i + 1}: ${subName}`;
+            selectEl.appendChild(opt);
+        }
+        document.getElementById('broadcastModal').classList.add('active');
+    }
+
+    function closeBroadcastModal() {
+        document.getElementById('broadcastModal').classList.remove('active');
+    }
+
+    function confirmAndBroadcastScoresheet() {
+        const selectEl = document.getElementById('modalSubjectSelect');
+        const selectedFolderIdx = parseInt(selectEl.value);
+        closeBroadcastModal();
+
+        const teacherName = document.getElementById('chatTeacherName').value.trim() || "Teacher";
+        const targetFolder = reportData.folders[selectedFolderIdx];
+        
+        const payload = {
+            sender: teacherName,
+            folderIndex: selectedFolderIdx,
+            folderName: targetFolder.subjectName || ("Subject " + (selectedFolderIdx + 1)),
+            timestamp: Date.now(),
+            students: targetFolder.students.map((st) => ({
+                name: st.name || "",
+                scoreSheet: st.scoreSheet
+            })).filter(s => s.name && s.name.trim() !== "")
+        };
+
+        activeRoomRef.child('scoresheets').push(payload);
+        alert("Successfully broadcasted Folder F" + (selectedFolderIdx + 1) + " (" + payload.folderName + ") to online room chat!");
+    }
+
+    let receivedPayloadsCounter = 0;
+
+    function appendReceivedScoresheetToUI(payload) {
+        const box = document.getElementById('receivedScoresheetBox');
+        if(!box) return;
+        if(box.innerHTML.includes('Waiting for shared scoresheets') || box.innerHTML.includes('No scoresheets received yet')) box.innerHTML = "";
+
+        const payloadId = "payload_" + (++receivedPayloadsCounter);
+        payload.id = payloadId;
+        globalReceivedPayloads.push(payload);
+
+        const timeStr = new Date(payload.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const defaultTargetIdx = (payload.folderIndex !== undefined && payload.folderIndex >= 0) ? payload.folderIndex : 0;
+        
+        let subjectOptionsHtml = "";
+        const fsData = folderSheetsData[activeCopyKey];
+        for(let i = 0; i < TOTAL_FOLDERS; i++) {
+            let subName = fsData[i].subjectName || (`Subject ${i + 1}`);
+            let selected = (i === defaultTargetIdx) ? "selected" : "";
+            subjectOptionsHtml += `<option value="${i}" ${selected}>S${i + 1}: ${escapeHtml(subName)}</option>`;
+        }
+
+        let div = document.createElement('div');
+        div.style.background = "#181818";
+        div.style.border = "1px solid var(--border)";
+        div.style.padding = "8px";
+        div.style.borderRadius = "4px";
+        div.style.marginBottom = "8px";
+        
+        div.innerHTML = `
+            <div style="color:var(--copy-b); font-weight:bold; font-size:0.8rem;">📦 Shared Folder: ${escapeHtml(payload.folderName)}</div>
+            <div style="font-size:0.7rem; color:var(--text-muted);">From: ${escapeHtml(payload.sender)} (${timeStr})</div>
+            <div style="font-size:0.75rem; margin-top:2px;">Entries: ${payload.students ? payload.students.length : 0} students</div>
+            
+            <div style="margin-top:6px;">
+                <label style="font-size:0.7rem; color:var(--accent); display:block; margin-bottom:2px;">Transfer to folder-sheet.nrep:</label>
+                <select id="targetSelect_${payloadId}" style="width:100%; background:#121212; color:var(--text); border:1px solid var(--border); padding:4px; border-radius:3px; font-size:0.75rem; margin-bottom:6px;">
+                    ${subjectOptionsHtml}
+                </select>
+                <button class="icon-btn success" style="width:100%; font-size:0.75rem; padding: 4px; justify-content:center;" onclick="importReceivedPayloadToFolderSheet('${payloadId}')">📥 Transfer to folder-sheet.nrep</button>
+            </div>
+        `;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function importReceivedPayloadToFolderSheet(payloadId) {
+        const payload = globalReceivedPayloads.find(p => p.id === payloadId);
+        if(!payload) return;
+
+        const targetSelectEl = document.getElementById(`targetSelect_${payloadId}`);
+        const targetFolderIdx = parseInt(targetSelectEl.value);
+
+        if(confirm(`Transfer and merge into folder-sheet.nrep (Subject S${targetFolderIdx + 1})?`)) {
+            let targetFolder = folderSheetsData[activeCopyKey][targetFolderIdx];
+            
+            payload.students.forEach(sharedSt => {
+                let existingIdx = targetFolder.students.findIndex(s => s.name && s.name.toLowerCase() === sharedSt.name.toLowerCase());
+                if(existingIdx !== -1) {
+                    targetFolder.students[existingIdx].scoreSheet = sharedSt.scoreSheet;
+                } else {
+                    let emptyIdx = targetFolder.students.findIndex(s => !s.name || s.name.trim() === "");
+                    if(emptyIdx !== -1) {
+                        targetFolder.students[emptyIdx].name = sharedSt.name;
+                        targetFolder.students[emptyIdx].scoreSheet = sharedSt.scoreSheet;
+                    }
+                }
+            });
+
+            localStorage.setItem('nrep_folder_sheets_data_' + activeCopyKey, JSON.stringify(folderSheetsData[activeCopyKey]));
+            buildFolderSheetPanels();
+            alert("Scores successfully transferred to folder-sheet.nrep (Subject S" + (targetFolderIdx + 1) + ")!");
+        }
+    }
+
+    function initSignatures() {
+        setupCanvas('sigMaster');
+        setupCanvas('sigPrincipal');
+    }
+
+    function clearCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function setupCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+
+        let painting = false;
+        function startPos(e) { painting = true; draw(e); }
+        function endPos() { painting = false; ctx.beginPath(); }
+        function draw(e) {
+            if (!painting) return;
+            ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+            const rect = canvas.getBoundingClientRect();
+            let clientX = e.clientX, clientY = e.clientY;
+            if (e.touches && e.touches[0]) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+            const x = clientX - rect.left, y = clientY - rect.top;
+            ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y);
+        }
+        canvas.addEventListener('mousedown', startPos);
+        canvas.addEventListener('mouseup', endPos);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseleave', endPos);
+        canvas.addEventListener('touchstart', (e) => { startPos(e); e.preventDefault(); }, { passive: false });
+        canvas.addEventListener('touchend', (e) => { endPos(); e.preventDefault(); }, { passive: false });
+        canvas.addEventListener('touchmove', (e) => { draw(e); e.preventDefault(); }, { passive: false });
+    }
+</script>
+</body>
+</html>
